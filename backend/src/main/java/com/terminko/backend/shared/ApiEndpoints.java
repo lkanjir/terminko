@@ -33,5 +33,15 @@ public final class ApiEndpoints {
         public static final String GET_BY_ID = BASE + "/{id}";
 
         public static final String GET_ALL = BASE;
+    public static final class Doctors{
+        private Doctors(){}
+        private static final String BASE = API_BASE + "/doctors";
+
+        public static final String GET_ALL = BASE;
+
+        public static final String GET_BY_ID = BASE + "/{id}";
+
+        public static final String CREATE = BASE;
+        public static final String PUT = BASE+ "/{id}";
     }
 }
