@@ -6,8 +6,8 @@ services:
     restart: unless-stopped
 
     environment:
-      POSTGRES_DB: app
-      POSTGRES_USER: app
+      POSTGRES_DB: terminko
+      POSTGRES_USER: api
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
 
     secrets:
@@ -17,7 +17,7 @@ services:
       - postgres_data:/var/lib/postgresql
 
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      test: ["CMD-SHELL", "pg_isready -U api -d terminko"]
       interval: 10s
       timeout: 5s
       retries: 5
