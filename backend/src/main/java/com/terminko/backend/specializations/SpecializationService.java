@@ -1,6 +1,7 @@
 package com.terminko.backend.specializations;
 
 import com.terminko.backend.shared.PageResponse;
+import com.terminko.backend.shared.exception.ResourceNotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -21,5 +22,10 @@ public class SpecializationService {
     public PageResponse<SpecializationResponse> getAllSpecializations(Pageable pageable) {
         Page<SpecializationResponse> page = specializationRepository.findAll(pageable).map(specializationMapper::toResponse);
         return PageResponse.from(page);
+    }
+
+    public SpecializationResponse getSpecializationById(Long id){
+        return specializationRepository.findById(id).map(specializationMapper::toResponse)
+                .orElseThrow(() -> new ResourceNotFoundException("Specialization not found: " + id));
     }
 }

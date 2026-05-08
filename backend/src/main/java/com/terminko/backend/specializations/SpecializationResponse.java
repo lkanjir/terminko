@@ -1,12 +1,12 @@
 package com.terminko.backend.specializations;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
 public record SpecializationResponse(
     Long id,
     String name,
     String description,
-    LocalDateTime createdAt,
-    LocalDateTime updatedAt
+    OffsetDateTime createdAt,
+    OffsetDateTime updatedAt
 ) {
 }
