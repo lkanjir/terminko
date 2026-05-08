@@ -1,7 +1,8 @@
 package com.terminko.backend.calls;
 
+import com.terminko.backend.calls.entity.Call;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface CallRepository extends JpaRepository<Call, Long> {
-    boolean existsByElevenLabsCallId(String elevenLabsCallId);
+    boolean existsByElevenLabsConversationId(String elevenLabsConversationId);
 }

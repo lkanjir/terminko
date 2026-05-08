@@ -1,4 +1,4 @@
-package com.terminko.backend.calls;
+package com.terminko.backend.calls.entity;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -8,20 +8,20 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcType;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.dialect.type.PostgreSQLEnumJdbcType;
-import org.hibernate.type.SqlTypes;
+
 import java.time.OffsetDateTime;
 
 @Entity
 @Table(name = "calls", schema = "terminko")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Getter
-public class Call{
+public class Call {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "eleven_labs_conversation_id", unique = true)
-    private String elevenLabsCallId;
+    @Column(name = "eleven_labs_conversation_id", nullable = false, unique = true)
+    private String elevenLabsConversationId;
 
     @Column(name = "caller_phone")
     private String callerPhone;
@@ -55,9 +55,8 @@ public class Call{
     private OffsetDateTime updatedAt;
 
     public Call(String elevenLabsConversationId, String callerPhone) {
-        this.elevenLabsCallId = elevenLabsConversationId;
+        this.elevenLabsConversationId = elevenLabsConversationId;
         this.callerPhone = callerPhone;
         this.status = CallStatus.CREATED;
     }
-    
 }
