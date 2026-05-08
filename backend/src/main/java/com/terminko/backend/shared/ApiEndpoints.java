@@ -1,14 +1,17 @@
 package com.terminko.backend.shared;
 
-import java.util.prefs.BackingStoreException;
-
 public final class ApiEndpoints {
     private ApiEndpoints() {}
 
-    private static final String apiBase = "/api";
+    private static final String API_BASE = "/api";
 
-    public static final class Specializations{
-        private static final String base = apiBase + "/specializations";
-        public static final String GetAll= base;
+    public static final class Specializations {
+        private Specializations() {}
+
+        private static final String BASE = API_BASE + "/specializations";
+
+        public static final String GET_ALL = BASE;
+
+        public static final String GET_BY_ID = BASE + "/{id}";
     }
 }
