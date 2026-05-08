@@ -5,6 +5,7 @@ import com.terminko.backend.calls.dtos.CallResponse;
 import com.terminko.backend.calls.entity.Call;
 import com.terminko.backend.calls.repos.CallRepository;
 import com.terminko.backend.shared.exception.ResourceAlreadyExistsException;
+import com.terminko.backend.shared.exception.ResourceNotFoundException;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
@@ -31,5 +32,10 @@ public class CallService {
         );
 
         return CallResponse.from(call);
+    }
+
+    public CallResponse getCallById(Long id) {
+        return callRepository.findById(id).map(CallResponse::from)
+                .orElseThrow(() -> new ResourceNotFoundException("Call not found: " + id));
     }
 }
