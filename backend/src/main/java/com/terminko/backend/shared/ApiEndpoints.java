@@ -20,4 +20,12 @@ public final class ApiEndpoints {
 
         public static final String DELETE = BASE + "/{id}";
     }
+
+    public static final class Calls{
+        private Calls() {}
+
+        private static final String BASE = API_BASE + "/calls";
+
+        public static final String POST = BASE;
+    }
 }

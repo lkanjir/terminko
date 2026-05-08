@@ -1,0 +1,63 @@
+package com.terminko.backend.calls;
+
+import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcType;
+import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.dialect.type.PostgreSQLEnumJdbcType;
+import org.hibernate.type.SqlTypes;
+import java.time.OffsetDateTime;
+
+@Entity
+@Table(name = "calls", schema = "terminko")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Getter
+public class Call{
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "eleven_labs_conversation_id", unique = true)
+    private String elevenLabsCallId;
+
+    @Column(name = "caller_phone")
+    private String callerPhone;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcType(PostgreSQLEnumJdbcType.class)
+    @Column(name = "status", nullable = false)
+    private CallStatus status;
+
+    @Column(name = "started_at")
+    private OffsetDateTime startedAt;
+
+    @Column(name = "ended_at")
+    private OffsetDateTime endedAt;
+
+    @Column(name = "duration_seconds")
+    private Integer durationSeconds;
+
+    @Column(name = "summary")
+    private String summary;
+
+    @Column(name = "outcome")
+    private String outcome;
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private OffsetDateTime createdAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private OffsetDateTime updatedAt;
+
+    public Call(String elevenLabsConversationId, String callerPhone) {
+        this.elevenLabsCallId = elevenLabsConversationId;
+        this.callerPhone = callerPhone;
+        this.status = CallStatus.CREATED;
+    }
+
+}
