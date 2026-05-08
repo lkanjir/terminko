@@ -3,6 +3,7 @@ package com.terminko.backend.calls;
 import com.terminko.backend.calls.dtos.CallCreateRequest;
 import com.terminko.backend.calls.dtos.CallResponse;
 import com.terminko.backend.calls.entity.Call;
+import com.terminko.backend.calls.repos.CallRepository;
 import com.terminko.backend.shared.exception.ResourceAlreadyExistsException;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
