@@ -1,4 +1,4 @@
-package com.terminko.backend.specializations;
+package com.terminko.backend.specializations.dtos;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
