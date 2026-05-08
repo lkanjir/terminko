@@ -1,4 +1,4 @@
-package com.terminko.backend.calls;
+package com.terminko.backend.calls.services;
 
 import com.terminko.backend.calls.dtos.CallCreateRequest;
 import com.terminko.backend.calls.dtos.CallResponse;
