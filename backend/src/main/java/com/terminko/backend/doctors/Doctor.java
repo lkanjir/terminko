@@ -4,6 +4,7 @@ import com.terminko.backend.specializations.Specialization;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Generated;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -14,24 +15,25 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name="doctors",schema = "terminko")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Getter
 public class Doctor {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Column(name = "full_name",nullable = false)
-    private String full_name;
+    private String fullName;
 
     @Column(name = "is_active",nullable = false)
-    private boolean is_active;
+    private boolean isActive;
 
     @Column(name="created_at",nullable = false,updatable = false)
     @CreationTimestamp
-    private LocalDateTime created_at;
+    private LocalDateTime createdAt;
 
     @Column(name="updated_at",nullable = false)
     @UpdateTimestamp
-    private LocalDateTime updated_at;
+    private LocalDateTime updatedAt;
 
     @Column(name = "address",nullable = false)
     private String address;
@@ -41,9 +43,9 @@ public class Doctor {
     private Specialization specialization;
 
     public Doctor(String full_name,boolean is_active,String address,Specialization specialization){
-        this.full_name=full_name;
+        this.fullName=full_name;
         this.address=address;
-        this.is_active=is_active;
+        this.isActive=is_active;
         this.specialization=specialization;
     }
 

@@ -2,9 +2,9 @@ package com.terminko.backend.doctors;
 
 import com.terminko.backend.specializations.Specialization;
 
-import java.time.OffsetDateTime;
+import java.time.LocalDateTime;
 
-public record DoctorResponse(Long id, String full_name, boolean is_active, OffsetDateTime created_at, OffsetDateTime updated_at,
+public record DoctorResponse(Long id, String fullName, boolean isActive, LocalDateTime createdAt, LocalDateTime updatedAt,
                              Specialization specialization, String address) {
 
 }
