@@ -9,6 +9,6 @@ public final class ApiEndpoints {
 
     public static final class Specializations{
         private static final String base = apiBase + "/specializations";
-        private static final String GetAll= base;
+        public static final String GetAll= base;
     }
 }
