@@ -8,9 +8,10 @@ import jakarta.validation.constraints.Positive;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.net.URI;
 
 @RestController
 public class SpecializationController {
@@ -29,6 +30,13 @@ public class SpecializationController {
     @GetMapping(ApiEndpoints.Specializations.GET_BY_ID)
     SpecializationResponse getById(@Valid @NotNull @Positive @PathVariable Long id){
         return specializationService.getSpecializationById(id);
+    }
+
+    @PostMapping(ApiEndpoints.Specializations.POST)
+    ResponseEntity<SpecializationResponse > post(@Valid @RequestBody SpecializationCreateRequest request){
+        var response = specializationService.createSpecialization(request);
+        var location = URI.create(ApiEndpoints.Specializations.GET_ALL + "/" + response.id());
+        return ResponseEntity.created(location).body(response);
     }
 
 }
