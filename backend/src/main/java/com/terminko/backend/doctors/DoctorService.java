@@ -7,6 +7,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 
 import org.springframework.data.domain.Pageable;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class DoctorService {
@@ -25,6 +26,14 @@ public class DoctorService {
 
     public DoctorResponse getDoctorById(Long id){
         return doctorRepository.findById(id).map(doctorMapper::toResponse).orElseThrow(()-> new ResourceNotFoundException("Doctor "+id+" not found"));
+    }
+
+    @Transactional
+    public DoctorResponse createDoctor(DoctorCreateRequest doctorCreateRequest){
+       var doctor = doctorRepository.save(
+               new Doctor(doctorCreateRequest.fullName(),doctorCreateRequest.address(),doctorCreateRequest.specialization()));
+
+       return doctorMapper.toResponse(doctor);
     }
 
 }

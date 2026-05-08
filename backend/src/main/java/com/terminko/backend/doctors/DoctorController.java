@@ -8,9 +8,10 @@ import jakarta.validation.constraints.Positive;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.net.URI;
 
 @RestController
 public class DoctorController {
@@ -26,5 +27,10 @@ public class DoctorController {
     @GetMapping(ApiEndpoints.Doctors.GET_BY_ID)
     DoctorResponse getDoctorById(@Valid @NotNull @Positive @PathVariable Long id){
         return doctorService.getDoctorById(id);
+    }
+
+    @PostMapping(ApiEndpoints.Doctors.CREATE)
+    DoctorResponse createDoctor(@Valid @RequestBody DoctorCreateRequest doctorCreateRequest){
+        return doctorService.createDoctor(doctorCreateRequest);
     }
 }

@@ -42,10 +42,9 @@ public class Doctor {
     @JoinColumn(name = "specialization_id")
     private Specialization specialization;
 
-    public Doctor(String full_name,boolean is_active,String address,Specialization specialization){
+    public Doctor(String full_name,String address,Specialization specialization){
         this.fullName=full_name;
         this.address=address;
-        this.isActive=is_active;
         this.specialization=specialization;
     }
 
