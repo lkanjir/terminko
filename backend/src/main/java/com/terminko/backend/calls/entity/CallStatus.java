@@ -1,4 +1,4 @@
-package com.terminko.backend.calls;
+package com.terminko.backend.calls.entity;
 
 public enum CallStatus {
     CREATED,

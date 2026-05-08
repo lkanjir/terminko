@@ -1,4 +1,7 @@
-package com.terminko.backend.calls;
+package com.terminko.backend.calls.dtos;
+
+import com.terminko.backend.calls.entity.Call;
+import com.terminko.backend.calls.entity.CallStatus;
 
 import java.time.OffsetDateTime;
 
@@ -18,7 +21,7 @@ public record CallResponse(
     public static CallResponse from(Call call) {
         return new CallResponse(
                 call.getId(),
-                call.getElevenLabsCallId(),
+                call.getElevenLabsConversationId(),
                 call.getCallerPhone(),
                 call.getStatus(),
                 call.getStartedAt(),

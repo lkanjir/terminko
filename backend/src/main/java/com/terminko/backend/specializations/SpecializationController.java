@@ -2,6 +2,7 @@ package com.terminko.backend.specializations;
 
 import com.terminko.backend.shared.ApiEndpoints;
 import com.terminko.backend.shared.PageResponse;
+import com.terminko.backend.specializations.dtos.SpecializationCreateRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
