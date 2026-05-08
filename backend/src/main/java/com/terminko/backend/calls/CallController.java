@@ -12,10 +12,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 public class CallController {
@@ -40,5 +37,10 @@ public class CallController {
     ){
         var response = callMessageService.appendMessage(id, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping(ApiEndpoints.Calls.GET_BY_ID)
+    CallResponse getById(@Valid @NotNull @Positive @PathVariable Long id){
+        return callService.getCallById(id);
     }
 }
