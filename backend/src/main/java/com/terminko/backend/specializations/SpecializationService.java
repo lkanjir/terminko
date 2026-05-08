@@ -1,6 +1,5 @@
 package com.terminko.backend.specializations;
 
-import com.terminko.backend.shared.ApiEndpoints;
 import com.terminko.backend.shared.PageResponse;
 import com.terminko.backend.shared.exception.ResourceAlreadyExistsException;
 import com.terminko.backend.shared.exception.ResourceNotFoundException;
@@ -33,16 +32,35 @@ public class SpecializationService {
     }
 
     @Transactional
-    public SpecializationResponse createSpecialization(SpecializationCreateRequest request){
+    public SpecializationResponse createSpecialization(SpecializationCreateRequest request) {
         specializationRepository.findByName(request.name())
-                .ifPresent(_ -> {
-                    throw new ResourceAlreadyExistsException("Specialization with that name already exists: " + request.name());
-                });
+            .ifPresent(existing -> {
+                throw new ResourceAlreadyExistsException(
+                    "Specialization with that name already exists: " + request.name()
+                );
+            });
 
         var specialization = specializationRepository.save(new Specialization(
-                request.name(),
-                request.description()
+            request.name(),
+            request.description()
         ));
+
+        return specializationMapper.toResponse(specialization);
+    }
+
+    @Transactional
+    public SpecializationResponse updateSpecialization(Long id, SpecializationCreateRequest request) {
+        var specialization = specializationRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Specialization not found: " + id));
+
+        if (!specialization.getName().equals(request.name())
+                && specializationRepository.existsByNameAndIdNot(request.name(), id)) {
+            throw new ResourceAlreadyExistsException(
+                    "Specialization with that name already exists: " + request.name()
+            );
+        }
+
+        specialization.update(request.name(), request.description());
 
         return specializationMapper.toResponse(specialization);
     }

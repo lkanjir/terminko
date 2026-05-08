@@ -39,4 +39,12 @@ public class SpecializationController {
         return ResponseEntity.created(location).body(response);
     }
 
+    @PutMapping(ApiEndpoints.Specializations.PUT)
+    SpecializationResponse put(
+        @Valid @NotNull @Positive @PathVariable Long id,
+        @Valid @RequestBody SpecializationCreateRequest request
+    ) {
+        return specializationService.updateSpecialization(id, request);
+    }
+
 }
