@@ -3,6 +3,7 @@ package com.terminko.backend.specializations;
 import com.terminko.backend.shared.PageResponse;
 import com.terminko.backend.shared.exception.ResourceAlreadyExistsException;
 import com.terminko.backend.shared.exception.ResourceNotFoundException;
+import com.terminko.backend.specializations.dtos.SpecializationCreateRequest;
 import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
