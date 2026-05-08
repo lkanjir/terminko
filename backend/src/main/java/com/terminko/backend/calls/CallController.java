@@ -7,9 +7,13 @@ import com.terminko.backend.calls.dtos.CallResponse;
 import com.terminko.backend.calls.services.CallMessageService;
 import com.terminko.backend.calls.services.CallService;
 import com.terminko.backend.shared.ApiEndpoints;
+import com.terminko.backend.shared.PageResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -43,4 +47,10 @@ public class CallController {
     CallResponse getById(@Valid @NotNull @Positive @PathVariable Long id){
         return callService.getCallById(id);
     }
+
+    @GetMapping(ApiEndpoints.Calls.GET_ALL)
+    PageResponse<CallResponse> getAll(@PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable){
+        return callService.getAllCalls(pageable);
+    }
+
 }
