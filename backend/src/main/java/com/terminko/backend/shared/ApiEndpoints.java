@@ -27,5 +27,7 @@ public final class ApiEndpoints {
         private static final String BASE = API_BASE + "/calls";
 
         public static final String POST = BASE;
+
+        public static final String POST_MESSAGE = BASE + "{id}/messages";
     }
 }
