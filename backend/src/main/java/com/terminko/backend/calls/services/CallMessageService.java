@@ -22,9 +22,9 @@ public class CallMessageService {
     }
 
     @Transactional
-    public CallMessageResponse appendMessage(Long callId, CallMessageCreateRequest request){
-        var call = callRepository.findById(callId)
-                .orElseThrow(() -> new ResourceNotFoundException("Call not found: " + callId));
+    public CallMessageResponse appendMessage(Long callId, CallMessageCreateRequest request) {
+        var call = callRepository.findByIdForUpdate(callId)
+            .orElseThrow(() -> new ResourceNotFoundException("Call not found: " + callId));
 
         var nextSequenceNo = callMessageRepository.findMaxSequenceNo(callId) + 1;
         var occurredAt = request.occurredAt() != null ? request.occurredAt() : OffsetDateTime.now();
