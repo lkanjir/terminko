@@ -51,17 +51,25 @@ public class SpecializationService {
     @Transactional
     public SpecializationResponse updateSpecialization(Long id, SpecializationCreateRequest request) {
         var specialization = specializationRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Specialization not found: " + id));
+            .orElseThrow(() -> new ResourceNotFoundException("Specialization not found: " + id));
 
         if (!specialization.getName().equals(request.name())
-                && specializationRepository.existsByNameAndIdNot(request.name(), id)) {
+            && specializationRepository.existsByNameAndIdNot(request.name(), id)) {
             throw new ResourceAlreadyExistsException(
-                    "Specialization with that name already exists: " + request.name()
+                "Specialization with that name already exists: " + request.name()
             );
         }
 
         specialization.update(request.name(), request.description());
 
         return specializationMapper.toResponse(specialization);
+    }
+
+    @Transactional
+    public void deleteSpecialization(Long id) {
+        var specialization = specializationRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Specialization not found: " + id));
+
+        specializationRepository.delete(specialization);
     }
 }

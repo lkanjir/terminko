@@ -17,5 +17,7 @@ public final class ApiEndpoints {
         public static final String POST = BASE;
 
         public static final String PUT = BASE + "/{id}";
+
+        public static final String DELETE = BASE + "/{id}";
     }
 }

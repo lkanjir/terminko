@@ -47,4 +47,10 @@ public class SpecializationController {
         return specializationService.updateSpecialization(id, request);
     }
 
+    @DeleteMapping(ApiEndpoints.Specializations.DELETE)
+    ResponseEntity<Void> delete(@Valid @NotNull @Positive @PathVariable Long id) {
+        specializationService.deleteSpecialization(id);
+        return ResponseEntity.noContent().build();
+    }
+
 }
