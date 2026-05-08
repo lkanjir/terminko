@@ -48,4 +48,9 @@ public class Doctor {
         this.specialization=specialization;
     }
 
+    public void update(String full_name,String address,Specialization specialization){
+        this.fullName=full_name;
+        this.address=address;
+        this.specialization=specialization;
+    }
 }

@@ -33,4 +33,14 @@ public class DoctorController {
     DoctorResponse createDoctor(@Valid @RequestBody DoctorCreateRequest doctorCreateRequest){
         return doctorService.createDoctor(doctorCreateRequest);
     }
+
+    @PutMapping(ApiEndpoints.Doctors.PUT)
+    DoctorResponse updateDoctor(@Valid @Positive @NotNull @PathVariable Long id,@Valid @RequestBody DoctorCreateRequest doctorCreateRequest){
+        return doctorService.updateDoctor(id,doctorCreateRequest);
+    }
+
+    @DeleteMapping(ApiEndpoints.Doctors.GET_BY_ID)
+    void deleteDoctor(@Valid @Positive @NotNull @PathVariable Long id){
+        doctorService.deleteDoctor(id);
+    }
 }

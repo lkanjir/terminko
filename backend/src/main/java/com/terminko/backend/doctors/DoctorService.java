@@ -36,4 +36,18 @@ public class DoctorService {
        return doctorMapper.toResponse(doctor);
     }
 
+    @Transactional
+    public DoctorResponse updateDoctor(Long id, DoctorCreateRequest doctorCreateRequest){
+        var doctor = doctorRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Doctor "+id+" not found"));
+        doctor.update(doctorCreateRequest.fullName(), doctorCreateRequest.address(), doctorCreateRequest.specialization());
+        return doctorMapper.toResponse(doctor);
+
+    }
+
+    @Transactional
+    public void deleteDoctor(Long id){
+        var doctor = doctorRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Doctor "+id+" not found"));
+        doctorRepository.delete(doctor);
+    }
+
 }
