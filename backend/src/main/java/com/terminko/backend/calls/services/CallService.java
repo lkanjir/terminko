@@ -4,9 +4,11 @@ import com.terminko.backend.calls.dtos.CallCreateRequest;
 import com.terminko.backend.calls.dtos.CallResponse;
 import com.terminko.backend.calls.entity.Call;
 import com.terminko.backend.calls.repos.CallRepository;
+import com.terminko.backend.shared.PageResponse;
 import com.terminko.backend.shared.exception.ResourceAlreadyExistsException;
 import com.terminko.backend.shared.exception.ResourceNotFoundException;
 import jakarta.transaction.Transactional;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -37,5 +39,10 @@ public class CallService {
     public CallResponse getCallById(Long id) {
         return callRepository.findById(id).map(CallResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Call not found: " + id));
+    }
+
+    public PageResponse<CallResponse> getAllCalls(Pageable pageable) {
+        var page = callRepository.findAll(pageable).map(CallResponse::from);
+        return PageResponse.from(page);
     }
 }
