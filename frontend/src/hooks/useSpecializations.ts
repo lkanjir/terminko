@@ -1,8 +1,6 @@
 import { useQuery,useMutation,useQueryClient } from "@tanstack/react-query";
-import { specializationService } from "../services/specializationService";
+import { specializationsPath,specializationService } from "../services/specializationService";
 import type { UpdateSpecializationPayload } from "../types/specialization";
-
-const specializationsPath="/specializations";
 
 export function useSpecializations(){
     return useQuery({
