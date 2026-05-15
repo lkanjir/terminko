@@ -14,7 +14,7 @@ public class AvailabilityHorizonJob {
         this.availabilityGenerationService = availabilityGenerationService;
     }
 
-    @Scheduled(cron = "0 15 2 * * *", zone = "Eurpo/Zagreb")
+    @Scheduled(cron = "0 15 2 * * *", zone = "Europe/Zagreb")
     public void refreshAvailabilityHorizon(){
         doctorRepository.findByIsActiveTrue()
                 .forEach(doctor -> availabilityGenerationService.regenerateDefaultHorizon(doctor.getId()));
