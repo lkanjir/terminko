@@ -5,7 +5,7 @@ function Layout() {
   return (
     <div className="min-h-screen grid grid-cols-[280px_1fr]">
       <Navbar />
-      <main className="mx-auto max-w-5xl ">
+      <main className="w-full px-10 py-8">
         <Outlet />
       </main>
     </div>
