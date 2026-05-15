@@ -38,19 +38,30 @@ public class Doctor {
     @Column(name = "address",nullable = false)
     private String address;
 
+    @Column(name = "default_appointment_minutes", nullable = false)
+    private Integer defaultAppointmentMinutes;
+
+    @Column(name = "time_zone", nullable = false)
+    private String timeZone;
+
     @ManyToOne(fetch=FetchType.LAZY)
     @JoinColumn(name = "specialization_id")
     private Specialization specialization;
 
-    public Doctor(String full_name,String address,Specialization specialization){
+    public Doctor(String full_name,String address,Specialization specialization,Integer defaultAppointmentMinutes,String timeZone){
         this.fullName=full_name;
         this.address=address;
         this.specialization=specialization;
+        this.isActive=true;
+        this.defaultAppointmentMinutes=defaultAppointmentMinutes;
+        this.timeZone=timeZone;
     }
 
-    public void update(String full_name,String address,Specialization specialization){
+    public void update(String full_name,String address,Specialization specialization,Integer defaultAppointmentMinutes,String timeZone){
         this.fullName=full_name;
         this.address=address;
         this.specialization=specialization;
+        this.defaultAppointmentMinutes=defaultAppointmentMinutes;
+        this.timeZone=timeZone;
     }
 }
