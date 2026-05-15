@@ -1,5 +1,5 @@
-import type { Call,CreateCallPayload,UpdateCallPayload } from "../types/call";
-import api from "./api";
+import type { Call,CreateCallPayload,UpdateCallPayload } from "../../types/calls/call";
+import api from "../api";
 export const callPath="/calls";
 
 export const callService={
