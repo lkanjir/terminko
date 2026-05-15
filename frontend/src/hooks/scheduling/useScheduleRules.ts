@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { scheduleRuleService } from "../../services/scheduleRuleService";
+import { scheduleRuleService } from "../../services/scheduling/scheduleRuleService";
 import type { CreateDoctorScheduleRulePayload, UpdateDoctorScheduleRulePayload } from "../../types/scheduling/doctorScheduleRule";
 import type { CreateDoctorScheduleRuleGroupPayload } from "../../types/scheduling/doctorScheduleRuleGroup";
 const ruleGroupsKey = (doctorId: number) => ["doctors", doctorId, "schedule-rule-groups"];

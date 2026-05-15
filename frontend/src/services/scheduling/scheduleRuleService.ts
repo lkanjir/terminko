@@ -1,6 +1,6 @@
-import type { DoctorScheduleRule,CreateDoctorScheduleRulePayload,UpdateDoctorScheduleRulePayload } from "../types/scheduling/doctorScheduleRule";
-import type { CreateDoctorScheduleRuleGroupPayload, DoctorScheduleRuleGroup } from "../types/scheduling/doctorScheduleRuleGroup";
-import api from "./api";
+import type { DoctorScheduleRule,CreateDoctorScheduleRulePayload,UpdateDoctorScheduleRulePayload } from "../../types/scheduling/doctorScheduleRule";
+import type { CreateDoctorScheduleRuleGroupPayload, DoctorScheduleRuleGroup } from "../../types/scheduling/doctorScheduleRuleGroup";
+import api from "../api";
 
 const doctorBasePath = (doctorId: number) => `/doctors/${doctorId}`;
 const ruleGroupsPath = (doctorId: number) => `${doctorBasePath(doctorId)}/schedule-rule-groups`;
