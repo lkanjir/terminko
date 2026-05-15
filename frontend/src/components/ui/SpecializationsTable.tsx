@@ -8,7 +8,7 @@ type SpecializationTableProps = {
   doctorsCount: number;
 };
 
-const SpecializationsTable = ({ data }: { data: SpecializationTableProps[] }) => {
+const SpecializationsTable = ({ data, onEdit, onDelete }: { data: SpecializationTableProps[]; onEdit: (specialization: SpecializationTableProps) => void; onDelete: (id: number) => void }) => {
   const [currentPage, setCurrentPage] = useState(1);
 
   const itemsPerPage = 5;
@@ -42,10 +42,10 @@ const SpecializationsTable = ({ data }: { data: SpecializationTableProps[] }) =>
                 <td className="px-5 py-3 text-sm font-semibold text-gray-900">{specialization.doctorsCount}</td>
                 <td className="px-5 py-3 text-sm">
                   <div className="flex gap-2">
-                    <div className="cursor-pointer rounded p-1 transition hover:bg-blue-200">
+                    <div className="cursor-pointer rounded p-1 transition hover:bg-blue-200" onClick={() => onEdit(specialization)}>
                       <ModifyIcon />
                     </div>
-                    <div className="cursor-pointer rounded p-1 transition hover:bg-red-200">
+                    <div className="cursor-pointer rounded p-1 transition hover:bg-red-200" onClick={() => onDelete(specialization.id)}>
                       <TrashIcon />
                     </div>
                   </div>
@@ -57,7 +57,9 @@ const SpecializationsTable = ({ data }: { data: SpecializationTableProps[] }) =>
               Array.from({ length: emptyRows }).map((_, index) => (
                 <tr key={`empty-${index}`} className="border-b border-gray-100 ">
                   <td colSpan={4} className="px-5 py-3 text-sm text-bold text-gray-500 text-center">
-                    &nbsp;
+                    <div className="rounded p-1 select-none">
+                      <div className="h-[18px]"></div>
+                    </div>
                   </td>
                 </tr>
               ))}
