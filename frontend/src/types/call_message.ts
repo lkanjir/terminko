@@ -1,9 +1,12 @@
 import type { Call } from "./call";
+
+export type CallMessageSpeaker="CALLER"|"AGENT"|"SYSTEM";
+
 export interface CallMessage{
     id:number,
     call:Call,
     sequenceNo:number,
-    speaker:string,
+    speaker:CallMessageSpeaker,
     textContent:string,
     occuredAt:string,
     createdAt:string
