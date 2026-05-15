@@ -51,4 +51,12 @@
   .clr-warning-bg {
     @apply bg-orange-200;
   }
+
+  .select-element {
+    @apply block w-full px-3 py-2.5 border border-gray-300 text-sm rounded shadow-xs;
+  }
+
+  .basic-label {
+    @apply bg-gray-200 text-gray-700 py-1 px-2 rounded mr-2;
+  }
 }

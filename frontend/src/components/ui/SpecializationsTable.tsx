@@ -22,7 +22,7 @@ const SpecializationsTable = ({ data, onEdit, onDelete }: { data: Specialization
   const emptyRows = itemsPerPage - paginatedData.length;
 
   return (
-    <div className="overflow-hidden rounded-xl shadow-sm bg-white">
+    <div className="overflow-hidden rounded-xl shadow-lg bg-white">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[800px] border-collapse">
           <thead>

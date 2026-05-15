@@ -19,9 +19,9 @@ type SpecializationFormData = {
 };
 
 const cardData = [
-  { title: "Total Specializations", value: 24, icon: <SpecializationsIcon />, colorPrimary: "#787776", colorBg: "#f6f6f6ff" },
-  { title: "Active Specializations", value: 22, icon: <CheckmarkIcon />, colorPrimary: "#22C55E", colorBg: "#F0FDF4" },
-  { title: "Total Doctors", value: 123, icon: <DoctorsIcon />, colorPrimary: "#1D4ED8", colorBg: "#F5FBFF" },
+  { title: "Total Specializations", value: 24, icon: <SpecializationsIcon color="#787776" />, colorBg: "#f6f6f6ff" },
+  { title: "Active Specializations", value: 22, icon: <CheckmarkIcon color="#22C55E" />, colorBg: "#F0FDF4" },
+  { title: "Total Doctors", value: 123, icon: <DoctorsIcon color="#1D4ED8" />, colorBg: "#F5FBFF" },
 ];
 
 const initSpecializations = [
@@ -148,7 +148,7 @@ const SpecializationsPage = () => {
 
       <div className="grid grid-cols-[1fr_1fr_1fr] gap-4">
         {cardData.map((card, index) => (
-          <BaseCard key={index} title={card.title} value={card.value} icon={card.icon} colorPrimary={card.colorPrimary} colorBg={card.colorBg} />
+          <BaseCard key={index} title={card.title} value={card.value} icon={card.icon} colorBg={card.colorBg} />
         ))}
       </div>
 
