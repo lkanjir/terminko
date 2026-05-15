@@ -15,7 +15,7 @@ const BaseCard = ({ title, value, icon, colorPrimary, colorBg }: BaseCardProps) 
         {icon || <SpecializationsIcon size={32} color={colorPrimary} />}
       </div>
       <div className="grid">
-        <h4 className="text-xl font-semibold text-gray-500">{title}</h4>
+        <h4 className="text-sm font-semibold text-gray-500 uppercase">{title}</h4>
         <span className="text-3xl font-bold text-gray-800">{value}</span>
       </div>
     </div>
