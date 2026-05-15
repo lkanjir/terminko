@@ -1,0 +1,107 @@
+package com.terminko.backend.scheduling.entity;
+
+import com.terminko.backend.calls.entity.Call;
+import com.terminko.backend.doctors.Doctor;
+import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcType;
+import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.dialect.type.PostgreSQLEnumJdbcType;
+
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+
+@Entity
+@Table(name = "appointments", schema = "terminko")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Getter
+public class Appointment {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "doctor_id", nullable = false)
+    private Doctor doctor;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "call_id")
+    private Call call;
+
+    @Column(name = "patient_name")
+    private String patientName;
+
+    @Column(name = "patient_phone")
+    private String patientPhone;
+
+    @Column(name = "reason")
+    private String reason;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcType(PostgreSQLEnumJdbcType.class)
+    @Column(name = "source", nullable = false)
+    private AppointmentSource source;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcType(PostgreSQLEnumJdbcType.class)
+    @Column(name = "status", nullable = false)
+    private AppointmentStatus status;
+
+    @Column(name = "starts_at", nullable = false)
+    private OffsetDateTime startsAt;
+
+    @Column(name = "ends_at", nullable = false)
+    private OffsetDateTime endsAt;
+
+    @Column(name = "local_date", nullable = false)
+    private LocalDate localDate;
+
+    @Column(name = "idempotency_key")
+    private String idempotencyKey;
+
+    @Column(name = "cancelled_at")
+    private OffsetDateTime cancelledAt;
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private OffsetDateTime createdAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private OffsetDateTime updatedAt;
+
+    public Appointment(
+            Doctor doctor,
+            Call call,
+            String patientName,
+            String patientPhone,
+            String reason,
+            AppointmentSource source,
+            AppointmentStatus status,
+            OffsetDateTime startsAt,
+            OffsetDateTime endsAt,
+            LocalDate localDate,
+            String idempotencyKey
+    ) {
+        this.doctor = doctor;
+        this.call = call;
+        this.patientName = patientName;
+        this.patientPhone = patientPhone;
+        this.reason = reason;
+        this.source = source;
+        this.status = status;
+        this.startsAt = startsAt;
+        this.endsAt = endsAt;
+        this.localDate = localDate;
+        this.idempotencyKey = idempotencyKey;
+        this.cancelledAt = status == AppointmentStatus.CANCELLED ? OffsetDateTime.now() : null;
+    }
+
+    public void updateStatus(AppointmentStatus status) {
+        this.status = status;
+        this.cancelledAt = status == AppointmentStatus.CANCELLED ? OffsetDateTime.now() : null;
+    }
+}
