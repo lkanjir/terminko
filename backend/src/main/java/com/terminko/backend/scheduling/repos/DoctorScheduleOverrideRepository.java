@@ -10,7 +10,7 @@ import java.util.Optional;
 
 public interface DoctorScheduleOverrideRepository extends JpaRepository<DoctorScheduleOverride, Long> {
     @EntityGraph(attributePaths = "windows")
-    List<DoctorScheduleOverride> findByDoctorAndLocalDateBetween(Long doctorId, LocalDate from, LocalDate to);
+    List<DoctorScheduleOverride> findByDoctorIdAndLocalDateBetween(Long doctorId, LocalDate from, LocalDate to);
 
     @EntityGraph(attributePaths = "windows")
     Optional<DoctorScheduleOverride> findByDoctorIdAndLocalDate(Long doctorId, LocalDate localDate);

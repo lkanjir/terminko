@@ -11,6 +11,7 @@ import com.terminko.backend.scheduling.entity.DoctorScheduleRuleGroup;
 import com.terminko.backend.scheduling.entity.ScheduleRecurrenceType;
 import com.terminko.backend.scheduling.repos.DoctorScheduleRuleRepository;
 import com.terminko.backend.scheduling.repos.DoctorSchedulingRuleGroupRepository;
+import com.terminko.backend.shared.Ensurer;
 import com.terminko.backend.shared.exception.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,18 +25,20 @@ public class ScheduleRuleService {
     private final DoctorScheduleRuleRepository ruleRepository;
     private final AvailabilityGenerationService availabilityGenerationService;
     private final SchedulingMapper mapper;
+    private final Ensurer ensurer;
 
-    public ScheduleRuleService(DoctorRepository doctorRepository, DoctorSchedulingRuleGroupRepository groupRepository, DoctorScheduleRuleRepository ruleRepository, AvailabilityGenerationService availabilityGenerationService, SchedulingMapper mapper) {
+    public ScheduleRuleService(DoctorRepository doctorRepository, DoctorSchedulingRuleGroupRepository groupRepository, DoctorScheduleRuleRepository ruleRepository, AvailabilityGenerationService availabilityGenerationService, SchedulingMapper mapper, Ensurer ensurer) {
         this.doctorRepository = doctorRepository;
         this.groupRepository = groupRepository;
         this.ruleRepository = ruleRepository;
         this.availabilityGenerationService = availabilityGenerationService;
         this.mapper = mapper;
+        this.ensurer = ensurer;
     }
 
     @Transactional(readOnly = true)
     public List<ScheduleRuleGroupResponse> getGroups(Long doctorId){
-        ensureDoctor(doctorId);
+        ensurer.ensureDoctor(doctorId);
         return groupRepository
                 .findByDoctorIdOrderByName(doctorId)
                 .stream()
@@ -45,14 +48,14 @@ public class ScheduleRuleService {
 
     @Transactional
     public ScheduleRuleGroupResponse createGroup(Long doctorId, ScheduleRuleGroupRequest request){
-        var doctor = ensureDoctorForUpdate(doctorId);
+        var doctor = ensurer.ensureDoctorForUpdate(doctorId);
         var group = groupRepository.save(new DoctorScheduleRuleGroup(doctor, request.name()));
         return mapper.toResponse(group);
     }
 
     @Transactional(readOnly = true)
     public List<ScheduleRuleResponse> getRules(Long doctorId){
-        ensureDoctor(doctorId);
+        ensurer.ensureDoctor(doctorId);
         return ruleRepository.findByDoctorIdOrderById(doctorId)
                 .stream()
                 .map(mapper::toResponse)
@@ -61,7 +64,7 @@ public class ScheduleRuleService {
 
     @Transactional
     public ScheduleRuleResponse createRule(Long doctorId, ScheduleRuleRequest request){
-        var doctor = ensureDoctorForUpdate(doctorId);
+        var doctor = ensurer.ensureDoctorForUpdate(doctorId);
         SchedulingValidation.validateRule(request);
         var group = getGroup(doctorId, request.groupId());
 
@@ -87,7 +90,7 @@ public class ScheduleRuleService {
 
     @Transactional
     public ScheduleRuleResponse updateRule(Long doctorId, Long ruleId, ScheduleRuleRequest request) {
-        ensureDoctorForUpdate(doctorId);
+        ensurer.ensureDoctorForUpdate(doctorId);
         SchedulingValidation.validateRule(request);
         var rule = ruleRepository.findByIdAndDoctorId(ruleId, doctorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Schedule rule not found: " + ruleId));
@@ -113,22 +116,12 @@ public class ScheduleRuleService {
 
     @Transactional
     public void deleteRule(Long doctorId, Long ruleId) {
-        ensureDoctorForUpdate(doctorId);
+        ensurer.ensureDoctorForUpdate(doctorId);
         var rule = ruleRepository.findByIdAndDoctorId(ruleId, doctorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Schedule rule not found: " + ruleId));
         rule.deactivate();
         ruleRepository.saveAndFlush(rule);
         availabilityGenerationService.regenerateDefaultHorizon(doctorId);
-    }
-
-    private void ensureDoctor(Long doctorId) {
-        doctorRepository.findById(doctorId)
-                .orElseThrow(() -> new ResourceNotFoundException("Doctor nto found: " + doctorId));
-    }
-
-    private Doctor ensureDoctorForUpdate(Long doctorId) {
-        return doctorRepository.findByIdForUpdate(doctorId)
-                .orElseThrow(() -> new ResourceNotFoundException("Doctor nto found: " + doctorId));
     }
 
     private DoctorScheduleRuleGroup getGroup(Long doctorId, Long groupId) {
