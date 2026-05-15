@@ -31,4 +31,13 @@ public interface DoctorAvailabilityWindowRepository extends JpaRepository<Doctor
         order by w.startsAt asc, w.doctor.fullName asc
     """)
     List<DoctorAvailabilityWindow> findCandidateWindows(Long doctorId, Long specializationId, OffsetDateTime from, OffsetDateTime to);
+
+    @Query("""
+        select count(w) > 0
+        from DoctorAvailabilityWindow w
+        where w.doctor.id = :doctorId
+          and w.startsAt <= :startsAt
+          and w.endsAt >= :endsAt
+    """)
+    boolean containsAppointmentRange(Long doctorId, OffsetDateTime startsAt, OffsetDateTime endsAt);
 }
