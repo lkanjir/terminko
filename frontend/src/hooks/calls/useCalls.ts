@@ -1,6 +1,6 @@
 import { useQuery,useMutation,useQueryClient } from "@tanstack/react-query";
-import { callPath,callService } from "../services/callService";
-import type { UpdateCallPayload } from "../types/call";
+import { callPath,callService } from "../../services/calls/callService";
+import type { UpdateCallPayload } from "../../types/calls/call";
 
 export function useCalls(){
     return useQuery({
