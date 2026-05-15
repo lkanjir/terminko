@@ -1,7 +1,7 @@
 import api from "./api";
 import type { Specialization,CreateSpecializationPayload,UpdateSpecializationPayload } from "../types/specialization";
 
-const specializationsPath="/specializations";
+export const specializationsPath="/specializations";
 
 export const specializationService ={
     getAll():Promise<Specialization[]>{

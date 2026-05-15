@@ -1,8 +1,6 @@
 import { useQuery,useMutation,useQueryClient } from "@tanstack/react-query";
-import { doctorService } from "../services/doctorService";
+import { doctorsPath,doctorService } from "../services/doctorService";
 import type { UpdateDoctorPayload } from "../types/doctor";
-
-const doctorsPath="/doctors";
 
 export function useDoctors(){
     return useQuery({

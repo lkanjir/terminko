@@ -1,7 +1,7 @@
 import type { CreateDoctorPayload,UpdateDoctorPayload,Doctor } from "../types/doctor";
 import api from "./api";
 
-const doctorsPath="/doctors";
+export const doctorsPath="/doctors";
 
 export const doctorService = {
     getAll():Promise<Doctor[]>{
