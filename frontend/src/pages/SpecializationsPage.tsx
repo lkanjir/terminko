@@ -107,6 +107,7 @@ const SpecializationsPage = () => {
       doctorsCount: formData.totalDoctors,
     };
 
+    setSpecializations((prev) => [...prev, newSpecialization]);
     console.log("Creating specialization with data:", newSpecialization);
 
     closeModal();
@@ -117,6 +118,18 @@ const SpecializationsPage = () => {
       return;
     }
 
+    setSpecializations((prev) =>
+      prev.map((specialization) =>
+        specialization.id === selectedSpecialization.id
+          ? {
+              ...specialization,
+              name: formData.name,
+              description: formData.description,
+              doctorsCount: formData.totalDoctors,
+            }
+          : specialization,
+      ),
+    );
     console.log("Updating specialization with data:", formData);
 
     alert("Specialization updated successfully!");
@@ -131,11 +144,12 @@ const SpecializationsPage = () => {
       return;
     }
 
+    setSpecializations((prev) => prev.filter((specialization) => specialization.id !== id));
     console.log("Deleting specialization with id:", id);
   }
 
   return (
-    <section className="grid gap-8 p-8">
+    <section className="grid gap-8 px-8 items-center">
       <div className="page-header">
         <h1 className="text-3xl font-semibold text-slate-900">Specializations</h1>
         <div className="flex justify-between align-center">

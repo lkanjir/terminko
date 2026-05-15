@@ -101,6 +101,7 @@ const DoctorsPage = () => {
       timezone: formData.timezone,
     };
 
+    setDoctors((prev) => [...prev, newDoctor]);
     console.log("Creating doctor with data:", newDoctor);
 
     closeModal();
@@ -111,6 +112,16 @@ const DoctorsPage = () => {
       return;
     }
 
+    setDoctors((prev) =>
+      prev.map((doctor) =>
+        doctor.id === selectedSpecialization.id
+          ? {
+              ...doctor,
+              ...formData,
+            }
+          : doctor,
+      ),
+    );
     console.log("Updating doctor with data:", formData);
 
     alert("Doctor updated successfully!");
@@ -125,11 +136,12 @@ const DoctorsPage = () => {
       return;
     }
 
+    setDoctors((prev) => prev.filter((doctor) => doctor.id !== id));
     console.log("Deleting specialization with id:", id);
   }
 
   return (
-    <section className="grid gap-8 p-8">
+    <section className="grid gap-8 px-8 items-center">
       <div className="page-header">
         <h1 className="text-3xl font-semibold text-slate-900">Doctors</h1>
         <div className="flex justify-between align-center">

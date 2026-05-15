@@ -28,36 +28,38 @@ const DoctorsTable = ({ data, onEdit, onDelete }: { data: DoctorTableProps[]; on
   return (
     <div className="overflow-hidden rounded-xl shadow-lg bg-white">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[800px] border-collapse">
+        <table className="w-full min-w-[980px] table-fixed border-collapse">
           <thead>
             <tr className="border-b border-gray-100 text-left">
-              <th className="px-5 py-3 uppercase text-gray-700 text-md text-bold">Full name</th>
-              <th className="px-5 py-3 uppercase text-gray-700 text-md text-bold">Address</th>
-              <th className="px-5 py-3 uppercase text-gray-700 text-md text-bold">Contact</th>
-              <th className="px-5 py-3 uppercase text-gray-700 text-md text-bold">Specializations</th>
-              <th className="px-5 py-3 uppercase text-gray-700 text-md text-bold">Actions</th>
+              <th className="w-[16%] px-5 py-3 uppercase text-gray-700 text-md text-bold">Full name</th>
+              <th className="w-[16%] px-5 py-3 uppercase text-gray-700 text-md text-bold">Address</th>
+              <th className="w-[16%] px-5 py-3 uppercase text-gray-700 text-md text-bold">Contact</th>
+              <th className="w-[42%] px-5 py-3 uppercase text-gray-700 text-md text-bold">Specializations</th>
+              <th className="w-[10%] px-5 py-3 uppercase text-gray-700 text-md text-bold">Actions</th>
             </tr>
           </thead>
 
           <tbody>
             {paginatedData.map((doctor) => (
               <tr key={doctor.id} className="border-b border-gray-100 transition hover:bg-gray-50">
-                <td className="px-5 py-3 text-sm font-semibold text-gray-900">
+                <td className="px-5 py-3 align-top text-sm font-semibold text-gray-900">
                   <div className={["w-2 h-2 rounded-full mr-2 float-left mt-2", doctor.isActive ? "bg-green-500" : "bg-red-500"].join(" ")}></div> {doctor.fullName}
                 </td>
-                <td className="px-5 py-3 text-sm text-gray-700">{doctor.address}</td>
-                <td className="px-5 py-3 text-sm font-semibold text-gray-900 grid items-center">
+                <td className="px-5 py-3 align-top text-sm text-gray-700 break-words">{doctor.address}</td>
+                <td className="px-5 py-3 align-top text-sm font-semibold text-gray-900 grid items-center break-words">
                   <span>{doctor.phone}</span> <span className="text-gray-500 text-xs">{doctor.email}</span>
                 </td>
-                <td className="px-5 py-3 text-sm font-semibold text-gray-900">
-                  {doctor.specializations.map((spec) => (
-                    <span key={spec} className="basic-label">
-                      {spec}
-                    </span>
-                  ))}
+                <td className="px-5 py-3 align-top text-sm font-semibold text-gray-900">
+                  <div className="flex flex-wrap gap-2">
+                    {doctor.specializations.map((spec, index) => (
+                      <span key={`${doctor.id}-${spec}-${index}`} className="basic-label inline-flex whitespace-nowrap">
+                        {spec}
+                      </span>
+                    ))}
+                  </div>
                 </td>
-                <td className="px-5 py-3 text-sm">
-                  <div className="flex gap-2">
+                <td className="px-5 py-3 align-top text-sm">
+                  <div className="flex gap-2 justify-start">
                     <div className="cursor-pointer rounded p-1 transition hover:bg-blue-200" onClick={() => onEdit(doctor)}>
                       <ModifyIcon />
                     </div>
@@ -72,7 +74,7 @@ const DoctorsTable = ({ data, onEdit, onDelete }: { data: DoctorTableProps[]; on
             {emptyRows > 0 &&
               Array.from({ length: emptyRows }).map((_, index) => (
                 <tr key={`empty-${index}`} className="border-b border-gray-100 ">
-                  <td colSpan={4} className="px-5 py-3 text-sm text-bold text-gray-500 text-center">
+                  <td colSpan={5} className="px-5 py-3 text-sm text-bold text-gray-500 text-center">
                     <div className="rounded p-1 select-none">
                       <div className="h-[18px]"></div>
                     </div>
@@ -89,7 +91,7 @@ const DoctorsTable = ({ data, onEdit, onDelete }: { data: DoctorTableProps[]; on
               </td>
               <td colSpan={3} className="px-5 py-3">
                 <div className="flex justify-end gap-2 text-sm">
-                  <button className="cursor-pointer rounded border border-gray-200 px-3 py-1 text-gray-500 transition hover:bg-gray-100" onClick={() => setCurrentPage(Math.max(currentPage - 1, 1))}>
+                  <button className="cursor-pointer rounded border border-gray-200 px-3 py-1 text-gray-700 transition hover:bg-gray-100" onClick={() => setCurrentPage(Math.max(currentPage - 1, 1))}>
                     Previous
                   </button>
                   {pageNumbers.map((page) => (

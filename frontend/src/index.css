@@ -57,6 +57,6 @@
   }
 
   .basic-label {
-    @apply bg-gray-200 text-gray-700 py-1 px-2 rounded mr-2;
+    @apply inline-flex items-center rounded bg-gray-200 px-2 py-1 text-gray-700;
   }
 }
