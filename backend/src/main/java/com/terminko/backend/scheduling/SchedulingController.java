@@ -1,26 +1,28 @@
 package com.terminko.backend.scheduling;
 
-import com.terminko.backend.scheduling.dtos.ScheduleRuleGroupRequest;
-import com.terminko.backend.scheduling.dtos.ScheduleRuleGroupResponse;
-import com.terminko.backend.scheduling.dtos.ScheduleRuleRequest;
-import com.terminko.backend.scheduling.dtos.ScheduleRuleResponse;
+import com.terminko.backend.scheduling.dtos.*;
+import com.terminko.backend.scheduling.services.ScheduleOverrideService;
 import com.terminko.backend.scheduling.services.ScheduleRuleService;
 import com.terminko.backend.shared.ApiEndpoints;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
 public class SchedulingController {
     private final ScheduleRuleService scheduleRuleService;
+    private final ScheduleOverrideService scheduleOverrideService;
 
-    public SchedulingController(ScheduleRuleService scheduleRuleService) {
+    public SchedulingController(ScheduleRuleService scheduleRuleService, ScheduleOverrideService scheduleOverrideService) {
         this.scheduleRuleService = scheduleRuleService;
+        this.scheduleOverrideService = scheduleOverrideService;
     }
 
     @GetMapping(ApiEndpoints.Scheduling.RULE_GROUPS)
@@ -68,6 +70,41 @@ public class SchedulingController {
             @Valid @NotNull @Positive @PathVariable Long ruleId
     ) {
         scheduleRuleService.deleteRule(doctorId, ruleId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping(ApiEndpoints.Scheduling.OVERRIDES)
+    List<ScheduleOverrideResponse> getOverrides(
+            @Valid @NotNull @Positive @PathVariable Long doctorId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to
+    ) {
+        return scheduleOverrideService.getOverrides(doctorId, from, to);
+    }
+
+    @PutMapping(ApiEndpoints.Scheduling.OVERRIDE)
+    ScheduleOverrideResponse putOverride(
+            @Valid @NotNull @Positive @PathVariable Long doctorId,
+            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate localDate,
+            @Valid @RequestBody ScheduleOverrideRequest request
+    ) {
+        return scheduleOverrideService.putOverride(doctorId, localDate, request);
+    }
+
+    @PutMapping(ApiEndpoints.Scheduling.OVERRIDES_RANGE)
+    List<ScheduleOverrideResponse> putOverrideRange(
+            @Valid @NotNull @Positive @PathVariable Long doctorId,
+            @Valid @RequestBody ScheduleOverrideRangeRequest request
+    ) {
+        return scheduleOverrideService.putOverrideRange(doctorId, request);
+    }
+
+    @DeleteMapping(ApiEndpoints.Scheduling.OVERRIDE)
+    ResponseEntity<Void> deleteOverride(
+            @Valid @NotNull @Positive @PathVariable Long doctorId,
+            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate localDate
+    ) {
+        scheduleOverrideService.deleteOverride(doctorId, localDate);
         return ResponseEntity.noContent().build();
     }
 }
