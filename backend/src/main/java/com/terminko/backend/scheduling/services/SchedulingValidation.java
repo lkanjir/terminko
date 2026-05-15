@@ -3,18 +3,28 @@ package com.terminko.backend.scheduling.services;
 import com.terminko.backend.scheduling.dtos.ScheduleRuleRequest;
 import com.terminko.backend.scheduling.entity.ScheduleRecurrenceType;
 import com.terminko.backend.shared.exception.BusinessValidationException;
-import jakarta.validation.constraints.NotNull;
+import net.fortuna.ical4j.model.Recur;
+import org.springframework.cglib.core.Local;
 
 import java.time.LocalTime;
+import java.util.Locale;
 
 final class SchedulingValidation {
     private SchedulingValidation() {}
 
-    static void validateRule(ScheduleRuleRequest request){
+    static void validateRule(ScheduleRuleRequest request) {
         validateTimeWindow(request.startTime(), request.endTime(), request.endsNextDay());
 
         if (request.untilDate() != null && request.untilDate().isBefore(request.dtstartDate()))
             throw new BusinessValidationException("Schedule rule untilDate must be on or after dtstartDate.");
+
+        if (request.recurrenceType() == ScheduleRecurrenceType.RRULE) {
+            if (request.rrule() == null || request.rrule().isBlank())
+                throw new BusinessValidationException("RRULE schedule rule requires rrule.");
+            if (request.dates() != null && !request.dates().isEmpty())
+                throw new BusinessValidationException("RRULE schedule rule must not include dates.");
+            validateRrule(request.rrule());
+        }
 
         if (request.recurrenceType() == ScheduleRecurrenceType.DATES) {
             if (request.rrule() != null)
@@ -27,5 +37,19 @@ final class SchedulingValidation {
     private static void validateTimeWindow(LocalTime startTime, LocalTime endTime, boolean endsNextDay) {
         if ((!endsNextDay && !endTime.isAfter(startTime)) || (endsNextDay && endTime.isAfter(startTime)))
             throw new BusinessValidationException("Time window order is invalid.");
+    }
+
+    private static void validateRrule(String rrule){
+        var trimmed = rrule.trim();
+        var normalized = trimmed.toUpperCase(Locale.ROOT);
+
+        if(normalized.contains("COUNT=") || normalized.contains("UNTIL="))
+            throw new BusinessValidationException("RRULE must not include COUNT or UNTIL. Use untilDate instead.");
+
+        try{
+            new Recur<>(trimmed);
+        }catch (RuntimeException ex){
+            throw new BusinessValidationException("Invalid RRULE: " + rrule);
+        }
     }
 }
