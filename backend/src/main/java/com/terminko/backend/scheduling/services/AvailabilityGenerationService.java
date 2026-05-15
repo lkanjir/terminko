@@ -6,6 +6,7 @@ import com.terminko.backend.scheduling.entity.*;
 import com.terminko.backend.scheduling.repos.DoctorAvailabilityWindowRepository;
 import com.terminko.backend.scheduling.repos.DoctorScheduleOverrideRepository;
 import com.terminko.backend.scheduling.repos.DoctorScheduleRuleRepository;
+import com.terminko.backend.shared.DateTimeExtensions;
 import com.terminko.backend.shared.exception.ResourceNotFoundException;
 import net.fortuna.ical4j.model.Recur;
 import org.springframework.stereotype.Service;
@@ -23,17 +24,19 @@ public class AvailabilityGenerationService {
     private final DoctorScheduleRuleRepository ruleRepository;
     private final DoctorScheduleOverrideRepository overrideRepository;
     private final DoctorAvailabilityWindowRepository availabilityWindowRepository;
+    private final DateTimeExtensions  dateTimeExtensions;
 
     public AvailabilityGenerationService(
             DoctorRepository doctorRepository,
             DoctorScheduleRuleRepository ruleRepository,
             DoctorScheduleOverrideRepository overrideRepository,
-            DoctorAvailabilityWindowRepository availabilityWindowRepository
+            DoctorAvailabilityWindowRepository availabilityWindowRepository, DateTimeExtensions dateTimeExtensions
     ) {
         this.doctorRepository = doctorRepository;
         this.ruleRepository = ruleRepository;
         this.overrideRepository = overrideRepository;
         this.availabilityWindowRepository = availabilityWindowRepository;
+        this.dateTimeExtensions = dateTimeExtensions;
     }
 
     @Transactional
@@ -91,7 +94,7 @@ public class AvailabilityGenerationService {
 
     private List<LocalDate> expandRule(DoctorScheduleRule rule, LocalDate fromDate, LocalDate toDate) {
         var effectiveFrom = max(fromDate, rule.getDtstartDate());
-        var effectiveTo = rule.getUntilDate() == null ? toDate : min(toDate, rule.getUntilDate());
+        var effectiveTo = rule.getUntilDate() == null ? toDate : dateTimeExtensions.min(toDate, rule.getUntilDate());
         if (effectiveTo.isBefore(effectiveFrom)) return List.of();
 
         if (rule.getRecurrenceType() == ScheduleRecurrenceType.DATES) return rule.getDates().stream()
@@ -130,7 +133,7 @@ public class AvailabilityGenerationService {
                     previous.doctorId(),
                     previous.localDate(),
                     previous.startsAt(),
-                    max(previous.endsAt(), window.endsAt())
+                    dateTimeExtensions.max(previous.endsAt(), window.endsAt())
             ));
             else merged.add(window);
         }
@@ -141,13 +144,7 @@ public class AvailabilityGenerationService {
         return first.isAfter(second) ? first : second;
     }
 
-    private LocalDate min(LocalDate first, LocalDate second) {
-        return first.isBefore(second) ? first : second;
-    }
 
-    private OffsetDateTime max(OffsetDateTime first, OffsetDateTime second) {
-        return first.isAfter(second) ? first : second;
-    }
 
     private record LocalWindow(
             LocalTime startTime,

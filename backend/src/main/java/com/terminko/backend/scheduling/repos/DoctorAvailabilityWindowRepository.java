@@ -1,18 +1,34 @@
 package com.terminko.backend.scheduling.repos;
 
 import com.terminko.backend.scheduling.entity.DoctorAvailabilityWindow;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
 
 public interface DoctorAvailabilityWindowRepository extends JpaRepository<DoctorAvailabilityWindow, Long> {
     @Modifying
     @Query("""
-        delete from DoctorAvailabilityWindow w 
+        delete from DoctorAvailabilityWindow w
         where w.doctor.id = :doctorId
-        and w.localDate between :fromDate and :toDate
+          and w.localDate between :fromDate and :toDate
     """)
     void deleteForDoctorAndDateRange(Long doctorId, LocalDate fromDate, LocalDate toDate);
+
+    @EntityGraph(attributePaths = {"doctor", "doctor.specialization"})
+    @Query("""
+        select w
+        from DoctorAvailabilityWindow w
+        where (:doctorId is null or w.doctor.id = :doctorId)
+          and (:specializationId is null or w.doctor.specialization.id = :specializationId)
+          and w.doctor.isActive = true
+          and w.endsAt > :from
+          and w.startsAt < :to
+        order by w.startsAt asc, w.doctor.fullName asc
+    """)
+    List<DoctorAvailabilityWindow> findCandidateWindows(Long doctorId, Long specializationId, OffsetDateTime from, OffsetDateTime to);
 }
