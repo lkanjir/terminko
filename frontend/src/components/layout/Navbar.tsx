@@ -29,7 +29,7 @@ const sidebarLink = [
 function Navbar() {
   return (
     <aside className="bg-neutral-50 shadow-base">
-      <div className="mx-auto max-w-5xl grid grid-rows-[auto_1fr_auto] items-start h-screen">
+      <div className="mx-auto max-w-5xl grid grid-rows-[auto_1fr_auto] items-start h-screen sticky top-0">
         <NavLink to="/" className="flex items-center gap-2 py-4 text-2xl font-bold">
           <img src={img} alt="Logo" className="max-h-[50px] w-auto ml-5" />
         </NavLink>
