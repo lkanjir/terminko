@@ -1,12 +1,15 @@
 package com.terminko.backend.scheduling.services;
 
+import com.terminko.backend.scheduling.dtos.ScheduleOverrideRequest;
 import com.terminko.backend.scheduling.dtos.ScheduleRuleRequest;
+import com.terminko.backend.scheduling.dtos.TimeWindowRequest;
+import com.terminko.backend.scheduling.entity.ScheduleOverrideMode;
 import com.terminko.backend.scheduling.entity.ScheduleRecurrenceType;
 import com.terminko.backend.shared.exception.BusinessValidationException;
 import net.fortuna.ical4j.model.Recur;
-import org.springframework.cglib.core.Local;
 
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Locale;
 
 final class SchedulingValidation {
@@ -31,6 +34,31 @@ final class SchedulingValidation {
                 throw new BusinessValidationException("DATES schedule rule must not include rrule.");
             if (request.dates() == null || request.dates().isEmpty())
                 throw new BusinessValidationException("DATES schedule rule requires at least one date.");
+        }
+    }
+
+    static void validateOverride(ScheduleOverrideRequest request) {
+        var windows = normalizedWindows(request.windows());
+
+        if (request.mode() == ScheduleOverrideMode.CLOSED && !windows.isEmpty()) {
+            throw new BusinessValidationException("CLOSED override must not include windows.");
+        }
+
+        if ((request.mode() == ScheduleOverrideMode.ADD || request.mode() == ScheduleOverrideMode.REPLACE)
+                && windows.isEmpty()) {
+            throw new BusinessValidationException(request.mode() + " override requires at least one window.");
+        }
+
+        windows.forEach(window -> validateTimeWindow(window.startTime(), window.endTime(), window.endsNextDay()));
+    }
+
+    static List<TimeWindowRequest> normalizedWindows(List<TimeWindowRequest> windows) {
+        return windows == null ? List.of() : windows;
+    }
+
+    static void validateDuration(Integer durationMinutes) {
+        if (durationMinutes == null || durationMinutes < 5 || durationMinutes > 240 || durationMinutes % 5 != 0) {
+            throw new BusinessValidationException("Duration must be between 5 and 240 minutes and divisible by 5.");
         }
     }
 

@@ -1,7 +1,10 @@
 package com.terminko.backend.scheduling.services;
 
+import com.terminko.backend.scheduling.dtos.ScheduleOverrideResponse;
 import com.terminko.backend.scheduling.dtos.ScheduleRuleGroupResponse;
 import com.terminko.backend.scheduling.dtos.ScheduleRuleResponse;
+import com.terminko.backend.scheduling.dtos.TimeWindowResponse;
+import com.terminko.backend.scheduling.entity.DoctorScheduleOverride;
 import com.terminko.backend.scheduling.entity.DoctorScheduleRule;
 import com.terminko.backend.scheduling.entity.DoctorScheduleRuleDate;
 import com.terminko.backend.scheduling.entity.DoctorScheduleRuleGroup;
@@ -41,6 +44,27 @@ public class SchedulingMapper {
                 rule.isActive(),
                 rule.getCreatedAt(),
                 rule.getUpdatedAt()
+        );
+    }
+
+    public ScheduleOverrideResponse toResponse(DoctorScheduleOverride override) {
+        var windows = override.getWindows().stream()
+                .map(window -> new TimeWindowResponse(
+                        window.getStartTime(),
+                        window.getEndTime(),
+                        window.isEndsNextDay()
+                ))
+                .toList();
+
+        return new ScheduleOverrideResponse(
+                override.getId(),
+                override.getDoctor().getId(),
+                override.getLocalDate(),
+                override.getMode(),
+                override.getReason(),
+                windows,
+                override.getCreatedAt(),
+                override.getUpdatedAt()
         );
     }
 }
