@@ -69,10 +69,10 @@ export default function SpecializationForm({ mode, initialData, onSubmit, onCanc
       <span className="bg-gray-200 text-gray-700 py-1 px-2 rounded">{formData.totalDoctors} doctors</span>
 
       <div className="flex justify-end gap-2 pt-4">
-        <button type="button" onClick={onCancel} className="rounded-xl border border-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer">
+        <button type="button" onClick={onCancel} className="rounded-xl border border-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer shadow-sm">
           Cancel
         </button>
-        <button type="submit" className="rounded-xl bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700 cursor-pointer">
+        <button type="submit" className="rounded-xl bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700 cursor-pointer shadow-sm">
           {mode === "create" ? "Create" : "Save"}
         </button>
       </div>
