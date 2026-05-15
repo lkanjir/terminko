@@ -22,7 +22,7 @@ const SpecializationsTable = ({ data, onEdit, onDelete }: { data: Specialization
   const emptyRows = itemsPerPage - paginatedData.length;
 
   return (
-    <div className="overflow-hidden rounded-xl shadow-sm bg-white">
+    <div className="overflow-hidden rounded-xl shadow-lg bg-white">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[800px] border-collapse">
           <thead>
@@ -73,7 +73,7 @@ const SpecializationsTable = ({ data, onEdit, onDelete }: { data: Specialization
               </td>
               <td colSpan={2} className="px-5 py-3">
                 <div className="flex justify-end gap-2 text-sm">
-                  <button className="cursor-pointer rounded border border-gray-200 px-3 py-1 text-gray-500 transition hover:bg-gray-100" onClick={() => setCurrentPage(Math.max(currentPage - 1, 1))}>
+                  <button className="cursor-pointer rounded border border-gray-200 px-3 py-1 text-gray-700 transition hover:bg-gray-100" onClick={() => setCurrentPage(Math.max(currentPage - 1, 1))}>
                     Previous
                   </button>
                   {pageNumbers.map((page) => (

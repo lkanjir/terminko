@@ -19,9 +19,9 @@ type SpecializationFormData = {
 };
 
 const cardData = [
-  { title: "Total Specializations", value: 24, icon: <SpecializationsIcon />, colorPrimary: "#787776", colorBg: "#f6f6f6ff" },
-  { title: "Active Specializations", value: 22, icon: <CheckmarkIcon />, colorPrimary: "#22C55E", colorBg: "#F0FDF4" },
-  { title: "Total Doctors", value: 123, icon: <DoctorsIcon />, colorPrimary: "#1D4ED8", colorBg: "#F5FBFF" },
+  { title: "Total Specializations", value: 24, icon: <SpecializationsIcon color="#787776" />, colorBg: "#f6f6f6ff" },
+  { title: "Active Specializations", value: 22, icon: <CheckmarkIcon color="#22C55E" />, colorBg: "#F0FDF4" },
+  { title: "Total Doctors", value: 123, icon: <DoctorsIcon color="#1D4ED8" />, colorBg: "#F5FBFF" },
 ];
 
 const initSpecializations = [
@@ -107,6 +107,7 @@ const SpecializationsPage = () => {
       doctorsCount: formData.totalDoctors,
     };
 
+    setSpecializations((prev) => [...prev, newSpecialization]);
     console.log("Creating specialization with data:", newSpecialization);
 
     closeModal();
@@ -117,6 +118,18 @@ const SpecializationsPage = () => {
       return;
     }
 
+    setSpecializations((prev) =>
+      prev.map((specialization) =>
+        specialization.id === selectedSpecialization.id
+          ? {
+              ...specialization,
+              name: formData.name,
+              description: formData.description,
+              doctorsCount: formData.totalDoctors,
+            }
+          : specialization,
+      ),
+    );
     console.log("Updating specialization with data:", formData);
 
     alert("Specialization updated successfully!");
@@ -131,11 +144,12 @@ const SpecializationsPage = () => {
       return;
     }
 
+    setSpecializations((prev) => prev.filter((specialization) => specialization.id !== id));
     console.log("Deleting specialization with id:", id);
   }
 
   return (
-    <section className="grid gap-8 p-8">
+    <section className="grid gap-8 px-8 items-center">
       <div className="page-header">
         <h1 className="text-3xl font-semibold text-slate-900">Specializations</h1>
         <div className="flex justify-between align-center">
@@ -148,7 +162,7 @@ const SpecializationsPage = () => {
 
       <div className="grid grid-cols-[1fr_1fr_1fr] gap-4">
         {cardData.map((card, index) => (
-          <BaseCard key={index} title={card.title} value={card.value} icon={card.icon} colorPrimary={card.colorPrimary} colorBg={card.colorBg} />
+          <BaseCard key={index} title={card.title} value={card.value} icon={card.icon} colorBg={card.colorBg} />
         ))}
       </div>
 
