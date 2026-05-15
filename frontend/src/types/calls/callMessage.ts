@@ -13,11 +13,9 @@ export interface CallMessage{
 }
 
 export interface CreateCallMessagePayload{
-    call:Call,
-    sequenceNo:number,
     speaker:string,
     textContent:string,
-    occuredAt:string
+    occuredAt?:string
 }
 
 export interface UpdateCallMessagePayload{

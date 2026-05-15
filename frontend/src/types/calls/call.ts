@@ -17,7 +17,6 @@ export interface Call{
 export interface CreateCallPayload{
     elevenLabsConversationId:string,
     callerPhone:string,
-    status:string
 }
 
 export interface UpdateCallPayload{

@@ -8,7 +8,7 @@ export interface Specialization{
 
 export interface CreateSpecializationPayload{
     name:string,
-    description:string
+    description?:string
 }
 
 export interface UpdateSpecializationPayload{

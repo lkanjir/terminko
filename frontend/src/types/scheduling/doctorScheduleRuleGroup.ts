@@ -7,11 +7,10 @@ export interface DoctorScheduleRuleGroup{
     updatedAt:string,
 }
 
-export interface CreateDoctorScheduleRuleGroup{
-    doctor:Doctor,
+export interface CreateDoctorScheduleRuleGroupPayload{
     name:string,
 }
 
-export interface UpdateDoctorScheduleRuleGroup{
+export interface UpdateDoctorScheduleRuleGroupPayload{
     name?:string,
 }

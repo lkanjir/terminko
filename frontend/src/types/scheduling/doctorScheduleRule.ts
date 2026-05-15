@@ -23,9 +23,26 @@ export interface DoctorScheduleRule{
 }
 
 export interface CreateDoctorScheduleRulePayload{
-    doctor:Doctor,
-    name:string
+    name: string;
+    groupId?: number;
+    recurrenceType: ScheduleRecurrenceType;
+    dtstartDate: string;
+    untilDate?: string;
+    rrule?: string;
+    dates?: string[];
+    startTime: string;
+    endTime: string;
+    endsNextDay?: boolean;
 }
 export interface UpdateDoctorScheduleRulePayload{
-    name?:string
+    name?: string;
+    groupId?: number;
+    recurrenceType?: ScheduleRecurrenceType;
+    dtstartDate?: string;
+    untilDate?: string;
+    rrule?: string;
+    dates?: string[];
+    startTime?: string;
+    endTime?: string;
+    endsNextDay?: boolean;
 }
