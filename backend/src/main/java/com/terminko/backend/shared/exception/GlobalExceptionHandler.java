@@ -1,15 +1,20 @@
 package com.terminko.backend.shared.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.method.ParameterErrors;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -54,6 +59,55 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ApiErrorResponse> handleMethodValidation(HandlerMethodValidationException ex, HttpServletRequest request) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        ex.getParameterValidationResults().forEach(result -> {
+            if (result instanceof ParameterErrors parameterErrors) {
+                parameterErrors.getFieldErrors().forEach(error ->
+                        fieldErrors.put(error.getField(), error.getDefaultMessage()));
+                return;
+            }
+            var parameterName = result.getMethodParameter().getParameterName();
+            var name = parameterName == null ? "parameter" : parameterName;
+            var message = result.getResolvableErrors().stream()
+                    .findFirst().filter(error -> error.getDefaultMessage() != null).map(MessageSourceResolvable::getDefaultMessage)
+                    .orElse("Invalid value.");
+            fieldErrors.put(name, message);
+        });
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
+                "Request validation failed.",
+                request,
+                fieldErrors
+        );
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ApiErrorResponse> handleConstraintViolation(ConstraintViolationException ex, HttpServletRequest request) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        ex.getConstraintViolations().forEach(violation ->
+                fieldErrors.put(violation.getPropertyPath().toString(), violation.getMessage()));
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
+                "Request validation failed.",
+                request,
+                fieldErrors
+        );
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiErrorResponse> handleMissingRequestParameter(MissingServletRequestParameterException ex, HttpServletRequest request) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        fieldErrors.put(ex.getParameterName(), "Required request parameter is missing.");
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
+                "Required request parameter is missing.",
+                request,
+                fieldErrors
+        );
+    }
+
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
         Map<String, String> fieldErrors = new LinkedHashMap<>();
@@ -70,7 +124,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ApiErrorResponse> handleMalformedJson(HttpMessageNotReadableException ex, HttpServletRequest request) {
+    public ResponseEntity<ApiErrorResponse> handleMalformedJson(HttpServletRequest request) {
         return buildResponse(
                 HttpStatus.BAD_REQUEST,
                 "Request body is missing or malformed",
@@ -90,7 +144,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
-    public ResponseEntity<ApiErrorResponse> handleMissingResource(Exception ex, HttpServletRequest request) {
+    public ResponseEntity<ApiErrorResponse> handleMissingResource(HttpServletRequest request) {
         return buildResponse(
                 HttpStatus.NOT_FOUND,
                 "Resource not found.",
@@ -100,7 +154,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<ApiErrorResponse> handleConstraintViolation(DataIntegrityViolationException ex, HttpServletRequest request) {
+    public ResponseEntity<ApiErrorResponse> handleDataIntegrityViolation(HttpServletRequest request) {
         return buildResponse(
                 HttpStatus.CONFLICT,
                 "Request conflicts with existing data.",
@@ -139,4 +193,3 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(status).body(response);
     }
 }
-
