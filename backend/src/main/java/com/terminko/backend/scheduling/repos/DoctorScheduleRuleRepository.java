@@ -9,7 +9,11 @@ import java.util.Optional;
 
 public interface DoctorScheduleRuleRepository extends JpaRepository<DoctorScheduleRule, Long> {
     @EntityGraph(attributePaths = {"dates", "group"})
+    List<DoctorScheduleRule> findByDoctorIdAndActiveTrueOrderById(Long doctorId);
+
+    @EntityGraph(attributePaths = {"dates", "group"})
     List<DoctorScheduleRule> findByDoctorIdOrderById(Long doctorId);
+
     @EntityGraph(attributePaths = {"dates", "group"})
     Optional<DoctorScheduleRule> findByIdAndDoctorId(Long id, Long doctorId);
 }

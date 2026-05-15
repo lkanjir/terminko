@@ -1,8 +1,166 @@
 package com.terminko.backend.scheduling.services;
 
+import com.terminko.backend.doctors.Doctor;
+import com.terminko.backend.doctors.DoctorRepository;
+import com.terminko.backend.scheduling.entity.*;
+import com.terminko.backend.scheduling.repos.DoctorAvailabilityWindowRepository;
+import com.terminko.backend.scheduling.repos.DoctorScheduleOverrideRepository;
+import com.terminko.backend.scheduling.repos.DoctorScheduleRuleRepository;
+import com.terminko.backend.shared.exception.ResourceNotFoundException;
+import net.fortuna.ical4j.model.Recur;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.*;
 
 @Service
 public class AvailabilityGenerationService {
-    public void regenerateDefaultHorizon(Long doctorId){}
+    private final DoctorRepository doctorRepository;
+    private final DoctorScheduleRuleRepository ruleRepository;
+    private final DoctorScheduleOverrideRepository overrideRepository;
+    private final DoctorAvailabilityWindowRepository availabilityWindowRepository;
+
+    public AvailabilityGenerationService(
+            DoctorRepository doctorRepository,
+            DoctorScheduleRuleRepository ruleRepository,
+            DoctorScheduleOverrideRepository overrideRepository,
+            DoctorAvailabilityWindowRepository availabilityWindowRepository
+    ) {
+        this.doctorRepository = doctorRepository;
+        this.ruleRepository = ruleRepository;
+        this.overrideRepository = overrideRepository;
+        this.availabilityWindowRepository = availabilityWindowRepository;
+    }
+
+    @Transactional
+    public void regenerateDefaultHorizon(Long doctorId) {
+        var doctor = getDoctorForUpdate(doctorId);
+        var today = LocalDate.now(ZoneId.of(doctor.getTimeZone()));
+        regenerateDoctor(doctorId, today, today.plusMonths(6));
+    }
+
+    @Transactional
+    public void regenerateDoctor(Long doctorId, LocalDate fromDate, LocalDate toDate) {
+        var doctor = getDoctorForUpdate(doctorId);
+        var zone = ZoneId.of(doctor.getTimeZone());
+
+        var windowsByDate = new TreeMap<LocalDate, List<LocalWindow>>();
+        for (var rule : ruleRepository.findByDoctorIdAndActiveTrueOrderById(doctorId)) {
+            expandRule(rule, fromDate, toDate).forEach(localDate -> windowsByDate
+                    .computeIfAbsent(localDate, ignored -> new ArrayList<>())
+                    .add(new LocalWindow(rule.getStartTime(), rule.getEndTime(), rule.isEndsNextDay())));
+        }
+
+        var overrides = overrideRepository.findByDoctorIdAndLocalDateBetween(doctorId, fromDate, toDate);
+        for (var override : overrides) {
+            switch (override.getMode()) {
+                case CLOSED -> windowsByDate.put(override.getLocalDate(), new ArrayList<>());
+                case REPLACE -> windowsByDate.put(override.getLocalDate(), override.getWindows().stream()
+                        .map(window -> new LocalWindow(window.getStartTime(), window.getEndTime(), window.isEndsNextDay()))
+                        .collect(ArrayList::new, ArrayList::add, ArrayList::addAll));
+                case ADD -> windowsByDate.computeIfAbsent(override.getLocalDate(), ignored -> new ArrayList<>())
+                        .addAll(override.getWindows().stream()
+                                .map(window -> new LocalWindow(window.getStartTime(), window.getEndTime(), window.isEndsNextDay()))
+                                .toList());
+            }
+        }
+
+        var generated = windowsByDate.entrySet().stream()
+                .flatMap(entry -> entry.getValue().stream()
+                        .map(window -> toGeneratedWindow(doctor, zone, entry.getKey(), window)))
+                .filter(window -> window.endsAt().isAfter(window.startsAt()))
+                .sorted(Comparator.comparing(GeneratedWindow::startsAt).thenComparing(GeneratedWindow::endsAt))
+                .toList();
+
+        var merged = merge(generated);
+        availabilityWindowRepository.deleteForDoctorAndDateRange(doctorId, fromDate, toDate);
+        availabilityWindowRepository.flush();
+        availabilityWindowRepository.saveAll(merged.stream()
+                .map(window -> new DoctorAvailabilityWindow(doctor, window.localDate(), window.startsAt(), window.endsAt()))
+                .toList());
+    }
+
+    private Doctor getDoctorForUpdate(Long doctorId) {
+        return doctorRepository.findByIdForUpdate(doctorId)
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor not found: " + doctorId));
+    }
+
+    private List<LocalDate> expandRule(DoctorScheduleRule rule, LocalDate fromDate, LocalDate toDate) {
+        var effectiveFrom = max(fromDate, rule.getDtstartDate());
+        var effectiveTo = rule.getUntilDate() == null ? toDate : min(toDate, rule.getUntilDate());
+        if (effectiveTo.isBefore(effectiveFrom)) return List.of();
+
+        if (rule.getRecurrenceType() == ScheduleRecurrenceType.DATES) return rule.getDates().stream()
+                .map(DoctorScheduleRuleDate::getWorkDate)
+                .filter(date -> !date.isBefore(effectiveFrom) && !date.isAfter(effectiveTo))
+                .distinct()
+                .sorted()
+                .toList();
+
+        var recur = new Recur<LocalDate>(rule.getRrule());
+        return recur.getDates(rule.getDtstartDate(), effectiveFrom, effectiveTo.plusDays(1), -1).stream()
+                .filter(date -> !date.isBefore(effectiveFrom) && !date.isAfter(effectiveTo))
+                .distinct()
+                .sorted()
+                .toList();
+    }
+
+    private GeneratedWindow toGeneratedWindow(Doctor doctor, ZoneId zone, LocalDate localDate, LocalWindow window) {
+        var start = localDate.atTime(window.startTime()).atZone(zone).toOffsetDateTime();
+        var endDate = window.endsNextDay() ? localDate.plusDays(1) : localDate;
+        var end = endDate.atTime(window.endTime()).atZone(zone).toOffsetDateTime();
+        return new GeneratedWindow(doctor.getId(), localDate, start, end);
+    }
+
+    private List<GeneratedWindow> merge(List<GeneratedWindow> windows) {
+        var merged = new ArrayList<GeneratedWindow>();
+        for (var window : windows) {
+            if (merged.isEmpty()) {
+                merged.add(window);
+                continue;
+            }
+
+            var previous = merged.getLast();
+            if (!window.startsAt().isAfter(previous.endsAt()))
+                merged.set(merged.size() - 1, new GeneratedWindow(
+                    previous.doctorId(),
+                    previous.localDate(),
+                    previous.startsAt(),
+                    max(previous.endsAt(), window.endsAt())
+            ));
+            else merged.add(window);
+        }
+        return merged;
+    }
+
+    private LocalDate max(LocalDate first, LocalDate second) {
+        return first.isAfter(second) ? first : second;
+    }
+
+    private LocalDate min(LocalDate first, LocalDate second) {
+        return first.isBefore(second) ? first : second;
+    }
+
+    private OffsetDateTime max(OffsetDateTime first, OffsetDateTime second) {
+        return first.isAfter(second) ? first : second;
+    }
+
+    private record LocalWindow(
+            LocalTime startTime,
+            LocalTime endTime,
+            boolean endsNextDay
+    ) {
+    }
+
+    private record GeneratedWindow(
+            Long doctorId,
+            LocalDate localDate,
+            OffsetDateTime startsAt,
+            OffsetDateTime endsAt
+    ) {
+    }
 }
