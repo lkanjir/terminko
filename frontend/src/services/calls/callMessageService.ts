@@ -1,6 +1,6 @@
 import { callPath } from "./callService";
-import type { CallMessage,CreateCallMessagePayload } from "../types/call_message";
-import api from "./api";
+import type { CallMessage,CreateCallMessagePayload } from "../../types/calls/callMessage";
+import api from "../api";
 
 export const callMessageService = {
     append(callId:number,payload:CreateCallMessagePayload):Promise<CallMessage>{
