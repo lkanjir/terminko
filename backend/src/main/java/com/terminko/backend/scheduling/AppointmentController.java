@@ -1,0 +1,55 @@
+package com.terminko.backend.scheduling;
+
+import com.terminko.backend.scheduling.dtos.AppointmentCreateRequest;
+import com.terminko.backend.scheduling.dtos.AppointmentResponse;
+import com.terminko.backend.scheduling.dtos.AppointmentStatusUpdateRequest;
+import com.terminko.backend.scheduling.entity.AppointmentStatus;
+import com.terminko.backend.scheduling.services.AppointmentService;
+import com.terminko.backend.shared.ApiEndpoints;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+@RestController
+public class AppointmentController {
+    private final AppointmentService appointmentService;
+
+    public AppointmentController(AppointmentService appointmentService) {
+        this.appointmentService = appointmentService;
+    }
+
+    @PostMapping(ApiEndpoints.Scheduling.APPOINTMENTS)
+    ResponseEntity<AppointmentResponse> createAppointment(@Valid @RequestBody AppointmentCreateRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(appointmentService.createAppointment(request));
+    }
+
+    @GetMapping(ApiEndpoints.Scheduling.APPOINTMENT)
+    AppointmentResponse getAppointment(@Valid @NotNull @Positive @PathVariable Long id) {
+        return appointmentService.getAppointment(id);
+    }
+
+    @GetMapping(ApiEndpoints.Scheduling.APPOINTMENTS)
+    List<AppointmentResponse> getAppointments(
+            @RequestParam(required = false) @Positive Long doctorId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to,
+            @RequestParam(required = false) AppointmentStatus status
+    ) {
+        return appointmentService.getAppointments(doctorId, from, to, status);
+    }
+
+    @PatchMapping(ApiEndpoints.Scheduling.APPOINTMENT_STATUS)
+    AppointmentResponse updateStatus(
+            @Valid @NotNull @Positive @PathVariable Long id,
+            @Valid @RequestBody AppointmentStatusUpdateRequest request
+    ) {
+        return appointmentService.updateStatus(id, request.status());
+    }
+}

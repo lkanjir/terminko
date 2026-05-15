@@ -1,0 +1,223 @@
+package com.terminko.backend.scheduling.services;
+
+import com.terminko.backend.calls.entity.Call;
+import com.terminko.backend.calls.repos.CallRepository;
+import com.terminko.backend.doctors.Doctor;
+import com.terminko.backend.doctors.DoctorRepository;
+import com.terminko.backend.scheduling.dtos.AppointmentCreateRequest;
+import com.terminko.backend.scheduling.dtos.AppointmentResponse;
+import com.terminko.backend.scheduling.entity.Appointment;
+import com.terminko.backend.scheduling.entity.AppointmentSource;
+import com.terminko.backend.scheduling.entity.AppointmentStatus;
+import com.terminko.backend.scheduling.repos.AppointmentRepository;
+import com.terminko.backend.scheduling.repos.DoctorAvailabilityWindowRepository;
+import com.terminko.backend.shared.exception.BusinessValidationException;
+import com.terminko.backend.shared.exception.ResourceAlreadyExistsException;
+import com.terminko.backend.shared.exception.ResourceNotFoundException;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+@Service
+public class AppointmentService {
+    private static final List<AppointmentStatus> BLOCKING_STATUSES = List.of(
+            AppointmentStatus.PENDING,
+            AppointmentStatus.CONFIRMED
+    );
+
+    private final AppointmentRepository appointmentRepository;
+    private final DoctorRepository doctorRepository;
+    private final CallRepository callRepository;
+    private final DoctorAvailabilityWindowRepository availabilityWindowRepository;
+    private final SchedulingMapper mapper;
+    private final TransactionOperations transactionOperations;
+
+    @Autowired
+    public AppointmentService(
+            AppointmentRepository appointmentRepository,
+            DoctorRepository doctorRepository,
+            CallRepository callRepository,
+            DoctorAvailabilityWindowRepository availabilityWindowRepository,
+            SchedulingMapper mapper,
+            PlatformTransactionManager transactionManager
+    ) {
+        this(
+                appointmentRepository,
+                doctorRepository,
+                callRepository,
+                availabilityWindowRepository,
+                mapper,
+                new TransactionTemplate(transactionManager)
+        );
+    }
+
+    AppointmentService(
+            AppointmentRepository appointmentRepository,
+            DoctorRepository doctorRepository,
+            CallRepository callRepository,
+            DoctorAvailabilityWindowRepository availabilityWindowRepository,
+            SchedulingMapper mapper,
+            TransactionOperations transactionOperations
+    ) {
+        this.appointmentRepository = appointmentRepository;
+        this.doctorRepository = doctorRepository;
+        this.callRepository = callRepository;
+        this.availabilityWindowRepository = availabilityWindowRepository;
+        this.mapper = mapper;
+        this.transactionOperations = transactionOperations;
+    }
+
+    public AppointmentResponse createAppointment(AppointmentCreateRequest request) {
+        try {
+            return transactionOperations.execute(status -> createAppointmentInTransaction(request));
+        } catch (DataIntegrityViolationException ex) {
+            var idempotencyKey = normalize(request.idempotencyKey());
+            if (idempotencyKey != null) {
+                var existing = transactionOperations.execute(status -> findExistingIdempotentAppointment(request, idempotencyKey));
+                if (existing.isPresent()) return mapper.toResponse(existing.get());
+            }
+            throw new ResourceAlreadyExistsException("Requested appointment conflicts with existing data.");
+        }
+    }
+
+    private AppointmentResponse createAppointmentInTransaction(AppointmentCreateRequest request) {
+        var idempotencyKey = normalize(request.idempotencyKey());
+        var doctor = getDoctorForUpdate(request.doctorId());
+        var duration = request.durationMinutes() == null ? doctor.getDefaultAppointmentMinutes() : request.durationMinutes();
+        SchedulingValidation.validateDuration(duration);
+
+        if (idempotencyKey != null) {
+            var existing = appointmentRepository.findByIdempotencyKey(idempotencyKey);
+            if (existing.isPresent()) {
+                validateIdempotentReplay(existing.get(), request, doctor, duration);
+                return mapper.toResponse(existing.get());
+            }
+        }
+
+        var zone = ZoneId.of(doctor.getTimeZone());
+        var localStart = request.startsAt().atZoneSameInstant(zone);
+        SchedulingValidation.validateSlotAligned(localStart.getMinute(), localStart.getSecond(), localStart.getNano());
+
+        var startsAt = request.startsAt();
+        var endsAt = startsAt.plusMinutes(duration);
+        var localDate = localStart.toLocalDate();
+
+        if (!availabilityWindowRepository.containsAppointmentRange(doctor.getId(), startsAt, endsAt))
+            throw new BusinessValidationException("Requested appointment is outside doctor availability.");
+
+        if (appointmentRepository.hasBlockingOverlap(doctor.getId(), BLOCKING_STATUSES, startsAt, endsAt))
+            throw new ResourceAlreadyExistsException("Requested appointment overlaps an existing booking.");
+
+        var call = request.callId() == null ? null : getCall(request.callId());
+        var source = request.source() == null ? AppointmentSource.API : request.source();
+        var status = request.status() == null ? AppointmentStatus.CONFIRMED : request.status();
+
+        var saved = appointmentRepository.saveAndFlush(new Appointment(
+                doctor,
+                call,
+                normalize(request.patientName()),
+                normalize(request.patientPhone()),
+                normalize(request.reason()),
+                source,
+                status,
+                startsAt,
+                endsAt,
+                localDate,
+                idempotencyKey
+        ));
+        return mapper.toResponse(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public AppointmentResponse getAppointment(Long id) {
+        return appointmentRepository.findByIdWithRelations(id)
+                .map(mapper::toResponse)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment not found: " + id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<AppointmentResponse> getAppointments(Long doctorId, java.time.OffsetDateTime from, java.time.OffsetDateTime to, AppointmentStatus status) {
+        if (!to.isAfter(from))
+            throw new BusinessValidationException("Query to must be after from.");
+
+        return appointmentRepository.findForQuery(doctorId, status, from, to).stream()
+                .map(mapper::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public AppointmentResponse updateStatus(Long id, AppointmentStatus status) {
+        var appointment = appointmentRepository.findByIdWithRelations(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment not found: " + id));
+        validateStatusTransition(appointment.getStatus(), status);
+        appointment.updateStatus(status);
+        return mapper.toResponse(appointment);
+    }
+
+    private Optional<Appointment> findExistingIdempotentAppointment(AppointmentCreateRequest request, String idempotencyKey) {
+        var existing = appointmentRepository.findByIdempotencyKey(idempotencyKey);
+        if (existing.isEmpty()) return Optional.empty();
+        var doctor = doctorRepository.findById(request.doctorId())
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor not found: " + request.doctorId()));
+        var duration = request.durationMinutes() == null ? doctor.getDefaultAppointmentMinutes() : request.durationMinutes();
+        SchedulingValidation.validateDuration(duration);
+        validateIdempotentReplay(existing.get(), request, doctor, duration);
+        return existing;
+    }
+
+    private void validateIdempotentReplay(Appointment existing, AppointmentCreateRequest request, Doctor doctor, Integer duration) {
+        var source = request.source() == null ? AppointmentSource.API : request.source();
+        var status = request.status() == null ? AppointmentStatus.CONFIRMED : request.status();
+        var expectedEndsAt = request.startsAt().plusMinutes(duration);
+        var expectedLocalDate = request.startsAt().atZoneSameInstant(ZoneId.of(doctor.getTimeZone())).toLocalDate();
+        var existingCallId = existing.getCall() == null ? null : existing.getCall().getId();
+
+        if (!Objects.equals(existing.getDoctor().getId(), doctor.getId())
+                || !Objects.equals(existing.getStartsAt(), request.startsAt())
+                || !Objects.equals(existing.getEndsAt(), expectedEndsAt)
+                || !Objects.equals(existing.getLocalDate(), expectedLocalDate)
+                || !Objects.equals(existing.getPatientName(), normalize(request.patientName()))
+                || !Objects.equals(existing.getPatientPhone(), normalize(request.patientPhone()))
+                || !Objects.equals(existing.getReason(), normalize(request.reason()))
+                || !Objects.equals(existingCallId, request.callId())
+                || existing.getSource() != source
+                || existing.getStatus() != status) {
+            throw new ResourceAlreadyExistsException("Idempotency key already used with different appointment payload.");
+        }
+    }
+
+    private Doctor getDoctorForUpdate(Long doctorId) {
+        return doctorRepository.findByIdForUpdate(doctorId)
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor not found: " + doctorId));
+    }
+
+    private Call getCall(Long callId) {
+        return callRepository.findById(callId)
+                .orElseThrow(() -> new ResourceNotFoundException("Call not found: " + callId));
+    }
+
+    private String normalize(String value) {
+        if (value == null || value.isBlank()) return null;
+        return value.trim();
+    }
+
+    private void validateStatusTransition(AppointmentStatus current, AppointmentStatus requested) {
+        if (current == requested) return;
+        var allowed = switch (current) {
+            case PENDING -> List.of(AppointmentStatus.CONFIRMED, AppointmentStatus.CANCELLED);
+            case CONFIRMED -> List.of(AppointmentStatus.CANCELLED, AppointmentStatus.COMPLETED, AppointmentStatus.NO_SHOW);
+            case CANCELLED, COMPLETED, NO_SHOW -> List.<AppointmentStatus>of();
+        };
+        if (!allowed.contains(requested))
+            throw new BusinessValidationException("Appointment status transition from " + current + " to " + requested + " is not allowed.");
+    }
+}

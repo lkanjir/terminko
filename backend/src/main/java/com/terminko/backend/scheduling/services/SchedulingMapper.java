@@ -1,13 +1,7 @@
 package com.terminko.backend.scheduling.services;
 
-import com.terminko.backend.scheduling.dtos.ScheduleOverrideResponse;
-import com.terminko.backend.scheduling.dtos.ScheduleRuleGroupResponse;
-import com.terminko.backend.scheduling.dtos.ScheduleRuleResponse;
-import com.terminko.backend.scheduling.dtos.TimeWindowResponse;
-import com.terminko.backend.scheduling.entity.DoctorScheduleOverride;
-import com.terminko.backend.scheduling.entity.DoctorScheduleRule;
-import com.terminko.backend.scheduling.entity.DoctorScheduleRuleDate;
-import com.terminko.backend.scheduling.entity.DoctorScheduleRuleGroup;
+import com.terminko.backend.scheduling.dtos.*;
+import com.terminko.backend.scheduling.entity.*;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -65,6 +59,27 @@ public class SchedulingMapper {
                 windows,
                 override.getCreatedAt(),
                 override.getUpdatedAt()
+        );
+    }
+
+    public AppointmentResponse toResponse(Appointment appointment) {
+        return new AppointmentResponse(
+                appointment.getId(),
+                appointment.getDoctor().getId(),
+                appointment.getDoctor().getFullName(),
+                appointment.getCall() == null ? null : appointment.getCall().getId(),
+                appointment.getPatientName(),
+                appointment.getPatientPhone(),
+                appointment.getReason(),
+                appointment.getSource(),
+                appointment.getStatus(),
+                appointment.getStartsAt(),
+                appointment.getEndsAt(),
+                appointment.getLocalDate(),
+                appointment.getIdempotencyKey(),
+                appointment.getCancelledAt(),
+                appointment.getCreatedAt(),
+                appointment.getUpdatedAt()
         );
     }
 }

@@ -80,4 +80,10 @@ final class SchedulingValidation {
             throw new BusinessValidationException("Invalid RRULE: " + rrule);
         }
     }
+
+    static void validateSlotAligned(int minute, int second, int nano) {
+        if (minute % 15 != 0 || second != 0 || nano != 0) {
+            throw new BusinessValidationException("Appointment start must be aligned to a 15-minute slot.");
+        }
+    }
 }
