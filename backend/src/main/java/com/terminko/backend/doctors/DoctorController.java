@@ -45,4 +45,14 @@ public class DoctorController {
     Long count(){
         return doctorService.getCount();
     }
+
+    @GetMapping(ApiEndpoints.Doctors.GET_WORKING_COUNT)
+    Long workingCount() {
+        return doctorService.getWorkingCount();
+    }
+
+    @GetMapping(ApiEndpoints.Doctors.GET_ON_LEAVE_COUNT)
+    Long onLeaveCount() {
+        return doctorService.getOnLeaveCount();
+    }
 }

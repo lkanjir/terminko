@@ -1,6 +1,10 @@
 package com.terminko.backend.doctors;
 
+import com.terminko.backend.scheduling.entity.ScheduleOverrideMode;
+import com.terminko.backend.scheduling.repos.DoctorAvailabilityWindowRepository;
+import com.terminko.backend.scheduling.repos.DoctorScheduleOverrideRepository;
 import com.terminko.backend.scheduling.services.AvailabilityGenerationService;
+import com.terminko.backend.shared.DateTimeExtensions;
 import com.terminko.backend.shared.PageResponse;
 import com.terminko.backend.shared.exception.BusinessValidationException;
 import com.terminko.backend.shared.exception.ResourceNotFoundException;
@@ -14,7 +18,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -24,11 +31,15 @@ public class DoctorService {
     private final DoctorRepository doctorRepository;
     private final SpecializationRepository specializationRepository;
     private final AvailabilityGenerationService availabilityGenerationService;
+    private final DoctorAvailabilityWindowRepository  availabilityWindowRepository;
+    private final DoctorScheduleOverrideRepository scheduleOverrideRepository;
 
-    public DoctorService(DoctorRepository doctorRepository, SpecializationRepository specializationRepository, AvailabilityGenerationService availabilityGenerationService){
+    public DoctorService(DoctorRepository doctorRepository, SpecializationRepository specializationRepository, AvailabilityGenerationService availabilityGenerationService, DoctorAvailabilityWindowRepository availabilityWindowRepository, DoctorScheduleOverrideRepository scheduleOverrideRepository){
         this.doctorRepository=doctorRepository;
         this.specializationRepository = specializationRepository;
         this.availabilityGenerationService = availabilityGenerationService;
+        this.availabilityWindowRepository = availabilityWindowRepository;
+        this.scheduleOverrideRepository = scheduleOverrideRepository;
     }
 
     public PageResponse<DoctorResponse> getAllDoctors(Pageable pageable){
@@ -165,5 +176,15 @@ public class DoctorService {
 
     public Long getCount() {
         return doctorRepository.count();
+    }
+
+    @Transactional(readOnly = true)
+    public long getWorkingCount(){
+        return availabilityWindowRepository.countWorkingDoctors(OffsetDateTime.now(DateTimeExtensions.DEFAULT_ZONE));
+    }
+
+    @Transactional(readOnly = true)
+    public long getOnLeaveCount(){
+        return scheduleOverrideRepository.countDoctorsOnLeave(LocalDate.now(DateTimeExtensions.DEFAULT_ZONE), ScheduleOverrideMode.CLOSED);
     }
 }

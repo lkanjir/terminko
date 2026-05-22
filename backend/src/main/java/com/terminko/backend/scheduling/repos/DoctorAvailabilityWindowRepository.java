@@ -41,4 +41,13 @@ public interface DoctorAvailabilityWindowRepository extends JpaRepository<Doctor
           and w.endsAt >= :endsAt
     """)
     boolean containsAppointmentRange(Long doctorId, OffsetDateTime startsAt, OffsetDateTime endsAt);
+
+    @Query("""
+        select count(distinct w.doctor.id)
+        from DoctorAvailabilityWindow w
+        where w.doctor.isActive = true
+        and w.startsAt <= :now
+        and w.endsAt > :now
+    """)
+    long countWorkingDoctors(OffsetDateTime now);
 }
