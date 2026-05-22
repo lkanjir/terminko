@@ -3,7 +3,8 @@ export interface Specialization{
     name:string,
     description:string,
     createdAt:string,
-    updatedAt:string
+    updatedAt:string,
+    doctorsCount:number
 }
 
 export interface CreateSpecializationPayload{
