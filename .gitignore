@@ -62,3 +62,5 @@ dist-ssr
 *.sw?
 
 /docs
+*.md
+/api-client
