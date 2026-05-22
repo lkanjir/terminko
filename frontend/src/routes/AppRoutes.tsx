@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "../components/layout/Layout";
 import SpecializationsPage from "../pages/SpecializationsPage";
 import DoctorsPage from "../pages/DoctorsPage";
+import HomePage from "../pages/HomePage";
 
 type PlaceholderPageProps = {
   title: string;
@@ -22,7 +23,7 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<Layout />}>
         <Route index element={<Navigate to="/dashboard" replace />} />
-        <Route path="dashboard" element={<PlaceholderPage title="Dashboard" description="Pocetna dashboard stranica je spojena na sidebar rutu." />} />
+        <Route path="dashboard" element={<HomePage />} />
         <Route path="specializations" element={<SpecializationsPage />} />
         <Route path="doctors" element={<DoctorsPage />} />
         <Route path="settings" element={<PlaceholderPage title="Settings" description="Ovdje mozes prikazati postavke kada dodas stvarni sadrzaj." />} />
