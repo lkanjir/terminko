@@ -6,11 +6,10 @@ import DoctorsForm from "../components/ui/DoctorsForms";
 import DoctorsTable from "../components/ui/DoctorsTable";
 import { useCreateDoctor, useDeleteDoctor, useDoctors, useUpdateDoctor } from "../hooks/useDoctors";
 import type { Doctor } from "../types/doctor";
-import type { Specialization } from "../types/specialization";
 
 type DoctorFormData = {
   fullName:string,
-  specialization:Specialization,
+  specializations:number[],
   address:string,
   isActive:boolean,
   defaultAppointmentMinutes:number,
@@ -55,8 +54,7 @@ const DoctorsPage = () => {
   function handleCreate(formData: DoctorFormData) {
     createMutation.mutate(
       {fullName: formData.fullName,
-      isActive: formData.isActive,
-      specialization: formData.specialization,
+      specializationIds: formData.specializations,
       address: formData.address,
       timeZone: formData.timeZone,
     defaultAppointmentMinutes:1},
@@ -71,8 +69,7 @@ const DoctorsPage = () => {
 
     updateMutation.mutate(
       {id:selectedDoctor.id,payload:{fullName: formData.fullName,
-      isActive: formData.isActive,
-      specialization: formData.specialization,
+      specializationIds: formData.specializations,
       address: formData.address,
       timeZone: formData.timeZone,
     defaultAppointmentMinutes:1}}
