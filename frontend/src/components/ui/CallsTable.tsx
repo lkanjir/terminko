@@ -82,7 +82,7 @@ const CallsTable = ({ data }: { data: CallsTableProps[] }) => {
                 <tr key={`empty-${index}`} className="border-b border-gray-100 ">
                   <td colSpan={5} className="px-5 py-3 text-sm text-bold text-gray-500 text-center">
                     <div className="rounded p-1 select-none">
-                      <div className="h-[18px]"></div>
+                      <div className="h-[24px]"></div>
                     </div>
                   </td>
                 </tr>
