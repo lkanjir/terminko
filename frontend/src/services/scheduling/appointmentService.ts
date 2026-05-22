@@ -3,7 +3,7 @@ import api from "../api";
 
 export const appointmentPath="/appointments";
 export const appointmentService = {
-    getAll():Promise<Appointment[]>{
+    getAll():Promise<{content:Appointment[]}>{
         return api.get(appointmentPath).then((r)=>r.data);
     },
     getById(id:number):Promise<Appointment>{

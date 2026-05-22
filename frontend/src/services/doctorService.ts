@@ -4,7 +4,7 @@ import api from "./api";
 export const doctorsPath="/doctors";
 
 export const doctorService = {
-    getAll():Promise<Doctor[]>{
+    getAll():Promise<{content:Doctor[]}>{
         return api.get(doctorsPath).then((r)=>r.data);
     },
     getById(id:number):Promise<Doctor>{

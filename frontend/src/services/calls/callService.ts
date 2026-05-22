@@ -3,7 +3,7 @@ import api from "../api";
 export const callPath="/calls";
 
 export const callService={
-    getAll():Promise<Call[]>{
+    getAll():Promise<{content:Call[]}>{
         return api.get(callPath).then((r)=>r.data);
     },
     getById(id:number):Promise<Call>{
