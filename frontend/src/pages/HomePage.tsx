@@ -1,6 +1,7 @@
 import { CallInIcon, MorePeopleIcon, SpecializationsIcon, TimeDecreseIcon } from "../components/icons";
 import BaseCard from "../components/ui/BaseCard";
 import CallsTable from "../components/ui/CallsTable";
+import DashboardPageHeader from "../components/ui/DashboardPageHeader";
 
 type Call = {
   id: number;
@@ -32,9 +33,7 @@ const initCalls: Call[] = [
 const HomePage = () => {
   return (
     <section className="grid gap-8 px-8 items-center">
-      <div className="page-header">
-        <h1 className="text-3xl font-semibold text-slate-900">Admin Dashboard</h1>
-      </div>
+      <DashboardPageHeader title="Admin Dashboard" />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {cardData.map((card, index) => (

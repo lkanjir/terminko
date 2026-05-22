@@ -4,6 +4,7 @@ import BaseCard from "../components/ui/BaseCard";
 import Modal from "../components/ui/Modal";
 import DoctorsForm from "../components/ui/DoctorsForms";
 import DoctorsTable from "../components/ui/DoctorsTable";
+import DashboardPageHeader from "../components/ui/DashboardPageHeader";
 
 type Doctor = {
   id: number;
@@ -142,15 +143,15 @@ const DoctorsPage = () => {
 
   return (
     <section className="grid gap-8 px-8 items-center">
-      <div className="page-header">
-        <h1 className="text-3xl font-semibold text-slate-900">Doctors</h1>
-        <div className="flex justify-between items-start gap-2">
-          <p className="mt-3 text-slate-600">Manage doctors available in the system. Add new doctors, update their information, and assign them to medical specialties.</p>
+      <DashboardPageHeader
+        title="Doctors"
+        description="Manage doctors available in the system. Add new doctors, update their information, and assign them to medical specialties."
+        action={
           <button className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded flex items-center gap-2 cursor-pointer sm:w-auto whitespace-nowrap" onClick={openCreateModal}>
             <AddIcon color="#ffffff" /> Add Doctors
           </button>
-        </div>
-      </div>
+        }
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {cardData.map((card, index) => (

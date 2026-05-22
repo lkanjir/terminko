@@ -66,7 +66,7 @@ export default function SpecializationForm({ mode, initialData, onSubmit, onCanc
         />
       </div>
 
-      <span className="bg-gray-200 text-gray-700 py-1 px-2 rounded">{formData.totalDoctors} doctors</span>
+      {mode === "create" ? null : <span className="bg-gray-200 text-gray-700 py-1 px-2 rounded">{formData.totalDoctors} doctors</span>}
 
       <div className="flex justify-end gap-2 pt-4">
         <button type="button" onClick={onCancel} className="rounded-xl border border-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer shadow-sm">
