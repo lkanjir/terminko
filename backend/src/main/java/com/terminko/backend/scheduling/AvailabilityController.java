@@ -4,6 +4,7 @@ import com.terminko.backend.scheduling.dtos.AvailabilityDoctorResponse;
 import com.terminko.backend.scheduling.dtos.AvailabilitySlotResponse;
 import com.terminko.backend.scheduling.services.AvailabilityQueryService;
 import com.terminko.backend.shared.ApiEndpoints;
+import com.terminko.backend.shared.DateTimeExtensions;
 import com.terminko.backend.shared.exception.BusinessValidationException;
 import jakarta.validation.constraints.Positive;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,8 +21,6 @@ import java.util.List;
 
 @RestController
 public class AvailabilityController {
-    private static final ZoneId DEFAULT_ZONE = ZoneId.of("Europe/Zagreb");
-
     private final AvailabilityQueryService availabilityQueryService;
     private final Clock clock;
 
@@ -32,7 +31,7 @@ public class AvailabilityController {
 
     @Autowired
     public AvailabilityController(AvailabilityQueryService availabilityQueryService) {
-        this(availabilityQueryService, Clock.system(DEFAULT_ZONE));
+        this(availabilityQueryService, Clock.system(DateTimeExtensions.DEFAULT_ZONE));
     }
 
     @GetMapping(ApiEndpoints.Scheduling.AVAILABILITY)
@@ -83,7 +82,7 @@ public class AvailabilityController {
         if (from != null) return new QueryRange(from, to);
         if (at != null) return new QueryRange(at, at.plusDays(1));
         if (date != null) {
-            var start = date.atStartOfDay(DEFAULT_ZONE).toOffsetDateTime();
+            var start = date.atStartOfDay(DateTimeExtensions.DEFAULT_ZONE).toOffsetDateTime();
             return new QueryRange(start, start.plusDays(1));
         }
         var now = OffsetDateTime.now(clock);
