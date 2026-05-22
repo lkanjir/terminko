@@ -39,7 +39,9 @@ public final class ApiEndpoints {
 
         public static final String GET_COUNT = BASE + "/count";
 
-        public static final String GET_AVG_DURATION = "/avg-duration";
+        public static final String GET_AVG_DURATION = BASE + "/avg-duration";
+
+        public static final String POST_COMPLETE_CALL = BASE + "/{id}/complete";
     }
 
     public static final class Doctors {

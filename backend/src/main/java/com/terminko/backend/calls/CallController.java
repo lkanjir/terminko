@@ -1,9 +1,6 @@
 package com.terminko.backend.calls;
 
-import com.terminko.backend.calls.dtos.CallCreateRequest;
-import com.terminko.backend.calls.dtos.CallMessageCreateRequest;
-import com.terminko.backend.calls.dtos.CallMessageResponse;
-import com.terminko.backend.calls.dtos.CallResponse;
+import com.terminko.backend.calls.dtos.*;
 import com.terminko.backend.calls.services.CallMessageService;
 import com.terminko.backend.calls.services.CallService;
 import com.terminko.backend.shared.ApiEndpoints;
@@ -61,5 +58,10 @@ public class CallController {
     @GetMapping(ApiEndpoints.Calls.GET_AVG_DURATION)
     Double getAvgDuration(){
         return callService.getAverageDuration();
+    }
+
+    @PostMapping(ApiEndpoints.Calls.POST_COMPLETE_CALL)
+    CallResponse completeCall(@NotNull @Positive @PathVariable Long id, @Valid @RequestBody CallCompleteRequest request){
+        return callService.completeCall(id, request);
     }
 }
