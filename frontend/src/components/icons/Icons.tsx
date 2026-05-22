@@ -369,3 +369,10 @@ export function CloseIcon({ size = 32, color = "#1d293d" }: IconProps) {
     </svg>
   );
 }
+export function ExpandIcon({ size = 24, color = "#1d293d" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M10 17L15 12L10 7" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
