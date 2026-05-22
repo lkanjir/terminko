@@ -53,4 +53,13 @@ public class CallController {
         return callService.getAllCalls(pageable);
     }
 
+    @GetMapping(ApiEndpoints.Calls.GET_COUNT)
+    Long count(){
+        return callService.getCount();
+    }
+
+    @GetMapping(ApiEndpoints.Calls.GET_AVG_DURATION)
+    Double getAvgDuration(){
+        return callService.getAverageDuration();
+    }
 }

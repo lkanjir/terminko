@@ -8,10 +8,7 @@ import jakarta.validation.constraints.Positive;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.net.URI;
 
 @RestController
 public class DoctorController {
@@ -42,5 +39,10 @@ public class DoctorController {
     @DeleteMapping(ApiEndpoints.Doctors.GET_BY_ID)
     void deleteDoctor(@Valid @Positive @NotNull @PathVariable Long id){
         doctorService.deleteDoctor(id);
+    }
+
+    @GetMapping(ApiEndpoints.Doctors.GET_COUNT)
+    Long count(){
+        return doctorService.getCount();
     }
 }

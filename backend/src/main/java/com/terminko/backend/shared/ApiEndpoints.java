@@ -19,6 +19,8 @@ public final class ApiEndpoints {
         public static final String PUT = BASE + "/{id}";
 
         public static final String DELETE = BASE + "/{id}";
+
+        public static final String GET_COUNT = BASE + "/count";
     }
 
     public static final class Calls {
@@ -34,6 +36,10 @@ public final class ApiEndpoints {
         public static final String GET_BY_ID = BASE + "/{id}";
 
         public static final String GET_ALL = BASE;
+
+        public static final String GET_COUNT = BASE + "/count";
+
+        public static final String GET_AVG_DURATION = "/avg-duration";
     }
 
     public static final class Doctors {
@@ -49,6 +55,8 @@ public final class ApiEndpoints {
         public static final String CREATE = BASE;
 
         public static final String PUT = BASE + "/{id}";
+
+        public static final String GET_COUNT = BASE + "/count";
     }
 
     public static final class Scheduling{
