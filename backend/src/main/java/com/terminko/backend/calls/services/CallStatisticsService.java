@@ -1,5 +1,6 @@
 package com.terminko.backend.calls.services;
 
+import com.terminko.backend.calls.entity.CallStatistics;
 import com.terminko.backend.calls.repos.CallStatisticsRepository;
 import com.terminko.backend.shared.exception.BusinessValidationException;
 import org.springframework.stereotype.Service;
@@ -8,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CallStatisticsService {
     private final CallStatisticsRepository  callStatisticsRepository;
-    private final Long ALL_TIME_ID = 1L;
 
     public CallStatisticsService(CallStatisticsRepository callStatisticsRepository) {
         this.callStatisticsRepository = callStatisticsRepository;
@@ -25,7 +25,7 @@ public class CallStatisticsService {
     }
 
     public double getAverageDurationSeconds() {
-        var statistics = callStatisticsRepository.findById(ALL_TIME_ID)
+        var statistics = callStatisticsRepository.findById(CallStatistics.ALL_TIME_ID)
                 .orElseThrow(() -> new IllegalStateException("Call statistics row is missing."));
 
         return statistics.averageDurationSeconds();

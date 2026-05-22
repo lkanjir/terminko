@@ -58,7 +58,8 @@ public class Call {
     public Call(String elevenLabsConversationId, String callerPhone) {
         this.elevenLabsConversationId = elevenLabsConversationId;
         this.callerPhone = callerPhone;
-        this.status = CallStatus.CREATED;
+        this.status = CallStatus.IN_PROGRESS;
+        this.startedAt = OffsetDateTime.now();
     }
 
     public void complete(

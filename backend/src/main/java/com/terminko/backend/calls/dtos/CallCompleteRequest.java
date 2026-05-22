@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Positive;
 import java.time.OffsetDateTime;
 
 public record CallCompleteRequest(
-        OffsetDateTime endedAt,
+        @NotNull OffsetDateTime endedAt,
         @NotNull @Positive Integer durationSeconds,
         @NotBlank String summary,
         @NotBlank String outcome
