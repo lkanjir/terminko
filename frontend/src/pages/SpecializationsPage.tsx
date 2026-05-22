@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { AddIcon, CheckmarkIcon, DoctorsIcon, SpecializationsIcon } from "../components/icons";
-import BaseCard from "../components/ui/BaseCard";
+import { AddIcon, CheckmarkIcon, DoctorsIcon, ModifyIcon, SpecializationsIcon, TrashIcon } from "../components/icons";
 import Modal from "../components/ui/Modal";
-import SpecializationForm from "../components/ui/SpecializationsForms";
-import SpecializationsTable from "../components/ui/SpecializationsTable";
+import SpecializationForm, { type SpecializationFormData } from "../components/ui/SpecializationsForms";
+import DashboardPageHeader from "../components/ui/DashboardPageHeader";
+import type { DashboardCardItem } from "../components/ui/DashboardCardsSection";
+import DashboardCardsSection from "../components/ui/DashboardCardsSection";
+import DataTable, { type DataTableColumn } from "../components/ui/DataTable";
 
 type Specialization = {
   id: number;
@@ -12,13 +14,7 @@ type Specialization = {
   doctorsCount: number;
 };
 
-type SpecializationFormData = {
-  name: string;
-  description: string;
-  totalDoctors: number;
-};
-
-const cardData = [
+const cardData: DashboardCardItem[] = [
   { title: "Total Specializations", value: 24, icon: <SpecializationsIcon color="#787776" />, colorBg: "#f6f6f6ff" },
   { title: "Active Specializations", value: 22, icon: <CheckmarkIcon color="#22C55E" />, colorBg: "#F0FDF4" },
   { title: "Total Doctors", value: 123, icon: <DoctorsIcon color="#1D4ED8" />, colorBg: "#F5FBFF" },
@@ -148,25 +144,61 @@ const SpecializationsPage = () => {
     console.log("Deleting specialization with id:", id);
   }
 
-  return (
-    <section className="grid gap-8 px-8 items-center">
-      <div className="page-header">
-        <h1 className="text-3xl font-semibold text-slate-900">Specializations</h1>
-        <div className="flex justify-between align-center">
-          <p className="mt-3 text-slate-600">Manage the medical specialties available in the system. Define new departments and assign professional staff.</p>
-          <button className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded flex items-center gap-2 cursor-pointer" onClick={openCreateModal}>
-            <AddIcon color="#ffffff" /> Add Specialization
+  const specializationColumns: DataTableColumn<Specialization>[] = [
+    {
+      id: "name",
+      header: "Specialization",
+      widthClassName: "w-[24%]",
+      cellClassName: "font-semibold",
+      render: (specialization) => specialization.name,
+    },
+    {
+      id: "doctorsCount",
+      header: "Number of Doctors",
+      widthClassName: "w-[16%]",
+      cellClassName: "font-semibold",
+      render: (specialization) => specialization.doctorsCount,
+    },
+    {
+      id: "description",
+      header: "Description",
+      cellClassName: "text-gray-700",
+      render: (specialization) => specialization.description,
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      widthClassName: "w-[12%]",
+      headerClassName: "text-right",
+      cellClassName: "text-right",
+      render: (specialization) => (
+        <div className="flex justify-end gap-2">
+          <button type="button" className="cursor-pointer rounded p-1 transition hover:bg-blue-200" onClick={() => openEditModal(specialization)}>
+            <ModifyIcon />
+          </button>
+          <button type="button" className="cursor-pointer rounded p-1 transition hover:bg-red-200" onClick={() => handleDelete(specialization.id)}>
+            <TrashIcon />
           </button>
         </div>
-      </div>
+      ),
+    },
+  ];
 
-      <div className="grid grid-cols-[1fr_1fr_1fr] gap-4">
-        {cardData.map((card, index) => (
-          <BaseCard key={index} title={card.title} value={card.value} icon={card.icon} colorBg={card.colorBg} />
-        ))}
-      </div>
+  return (
+    <section className="grid gap-8 px-8 items-center">
+      <DashboardPageHeader
+        title="Specializations"
+        description="Manage the medical specialties available in the system. Define new departments and assign professional staff."
+        action={
+          <button className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded flex items-center gap-2 cursor-pointer sm:w-auto whitespace-nowrap" onClick={openCreateModal}>
+            <AddIcon color="#ffffff" /> Add Specialization
+          </button>
+        }
+      />
 
-      <SpecializationsTable data={specializations} onEdit={openEditModal} onDelete={handleDelete} />
+      <DashboardCardsSection cards={cardData} />
+
+      <DataTable data={specializations} columns={specializationColumns} getRowKey={(specialization) => specialization.id} />
 
       <Modal isOpen={isModalOpen} onClose={closeModal} title={modalMode === "create" ? "Add Specialization" : "Edit Specialization"}>
         <SpecializationForm mode={modalMode} initialData={selectedSpecialization} onSubmit={modalMode === "create" ? handleCreate : handleUpdate} onCancel={closeModal} />

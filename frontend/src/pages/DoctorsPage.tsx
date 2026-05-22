@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { AddIcon, DoctorsIcon, MorePeopleIcon, SunshadeIcon } from "../components/icons";
-import BaseCard from "../components/ui/BaseCard";
+import { AddIcon, DoctorsIcon, ModifyIcon, MorePeopleIcon, SunshadeIcon, TrashIcon } from "../components/icons";
 import Modal from "../components/ui/Modal";
-import DoctorsForm from "../components/ui/DoctorsForms";
-import DoctorsTable from "../components/ui/DoctorsTable";
+import DoctorsForm, { type DoctorsFormData } from "../components/ui/DoctorsForms";
+import DashboardPageHeader from "../components/ui/DashboardPageHeader";
+import type { DashboardCardItem } from "../components/ui/DashboardCardsSection";
+import DashboardCardsSection from "../components/ui/DashboardCardsSection";
+import DataTable, { type DataTableColumn } from "../components/ui/DataTable";
 
 type Doctor = {
   id: number;
@@ -16,17 +18,7 @@ type Doctor = {
   timezone: string;
 };
 
-type DoctorFormData = {
-  fullName: string;
-  isActive: boolean;
-  specializations: string[];
-  address: string;
-  email: string;
-  phone: string;
-  timezone: string;
-};
-
-const cardData = [
+const cardData: DashboardCardItem[] = [
   { title: "Total Doctors", value: 123, icon: <MorePeopleIcon color="#1D4ED8" />, colorBg: "#F5FBFF" },
   { title: "Currently Available", value: 24, icon: <DoctorsIcon color="#22C55E" />, colorBg: "#F0FDF4" },
   { title: "Doctors on Leave", value: 22, icon: <SunshadeIcon color="#f54900" />, colorBg: "#ffedd4" },
@@ -89,7 +81,7 @@ const DoctorsPage = () => {
     setSelectedSpecialization(null);
   }
 
-  function handleCreate(formData: DoctorFormData) {
+  function handleCreate(formData: DoctorsFormData) {
     const newDoctor: Doctor = {
       id: doctors.length > 0 ? Math.max(...doctors.map((doctor) => doctor.id)) + 1 : 1,
       fullName: formData.fullName,
@@ -107,7 +99,7 @@ const DoctorsPage = () => {
     closeModal();
   }
 
-  function handleUpdate(formData: DoctorFormData) {
+  function handleUpdate(formData: DoctorsFormData) {
     if (!selectedSpecialization) {
       return;
     }
@@ -140,25 +132,83 @@ const DoctorsPage = () => {
     console.log("Deleting specialization with id:", id);
   }
 
-  return (
-    <section className="grid gap-8 px-8 items-center">
-      <div className="page-header">
-        <h1 className="text-3xl font-semibold text-slate-900">Doctors</h1>
-        <div className="flex justify-between align-center">
-          <p className="mt-3 text-slate-600">Manage doctors available in the system. Add new doctors, update their information, and assign them to medical specialties.</p>
-          <button className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded flex items-center gap-2 cursor-pointer" onClick={openCreateModal}>
-            <AddIcon color="#ffffff" /> Add Doctors
+  const doctorColumns: DataTableColumn<Doctor>[] = [
+    {
+      id: "fullName",
+      header: "Full name",
+      widthClassName: "w-[16%]",
+      cellClassName: "font-semibold",
+      render: (doctor) => (
+        <>
+          <div className={["mt-2 mr-2 float-left h-2 w-2 rounded-full", doctor.isActive ? "bg-green-500" : "bg-red-500"].join(" ")}></div>
+          {doctor.fullName}
+        </>
+      ),
+    },
+    {
+      id: "address",
+      header: "Address",
+      widthClassName: "w-[16%]",
+      cellClassName: "text-gray-700 break-words",
+      render: (doctor) => doctor.address,
+    },
+    {
+      id: "contact",
+      header: "Contact",
+      widthClassName: "w-[16%]",
+      render: (doctor) => (
+        <div className="grid items-center break-words">
+          <span>{doctor.phone}</span>
+          <span className="text-xs text-gray-500">{doctor.email}</span>
+        </div>
+      ),
+    },
+    {
+      id: "specializations",
+      header: "Specializations",
+      widthClassName: "w-[42%]",
+      render: (doctor) => (
+        <div className="flex flex-wrap gap-2">
+          {doctor.specializations.map((specialization, index) => (
+            <span key={`${doctor.id}-${specialization}-${index}`} className="basic-label inline-flex whitespace-nowrap">
+              {specialization}
+            </span>
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      widthClassName: "w-[10%]",
+      render: (doctor) => (
+        <div className="flex justify-start gap-2">
+          <button type="button" className="cursor-pointer rounded p-1 transition hover:bg-blue-200" onClick={() => openEditModal(doctor)}>
+            <ModifyIcon />
+          </button>
+          <button type="button" className="cursor-pointer rounded p-1 transition hover:bg-red-200" onClick={() => handleDelete(doctor.id)}>
+            <TrashIcon />
           </button>
         </div>
-      </div>
+      ),
+    },
+  ];
 
-      <div className="grid grid-cols-[1fr_1fr_1fr] gap-4">
-        {cardData.map((card, index) => (
-          <BaseCard key={index} title={card.title} value={card.value} icon={card.icon} colorBg={card.colorBg} />
-        ))}
-      </div>
+  return (
+    <section className="grid gap-8 px-8 items-center">
+      <DashboardPageHeader
+        title="Doctors"
+        description="Manage doctors available in the system. Add new doctors, update their information, and assign them to medical specialties."
+        action={
+          <button className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded flex items-center gap-2 cursor-pointer sm:w-auto whitespace-nowrap" onClick={openCreateModal}>
+            <AddIcon color="#ffffff" /> Add Doctors
+          </button>
+        }
+      />
 
-      <DoctorsTable data={doctors} onEdit={openEditModal} onDelete={handleDelete} />
+      <DashboardCardsSection cards={cardData} />
+
+      <DataTable data={doctors} columns={doctorColumns} getRowKey={(doctor) => doctor.id} tableMinWidthClassName="min-w-[980px]" />
 
       <Modal isOpen={isModalOpen} onClose={closeModal} title={modalMode === "create" ? "Add Doctor" : "Edit Doctor"}>
         <DoctorsForm mode={modalMode} initialData={selectedSpecialization} onSubmit={modalMode === "create" ? handleCreate : handleUpdate} onCancel={closeModal} />
