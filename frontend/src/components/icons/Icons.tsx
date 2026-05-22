@@ -2,6 +2,7 @@ type IconProps = {
   size?: number;
   color?: string;
   enabled?: boolean;
+  className?: string;
 };
 
 export function DashboardIcon({ size = 24, color, enabled = true }: IconProps) {
@@ -256,10 +257,10 @@ export function EyeIcon({ size = 24, color, enabled = true }: IconProps) {
   );
 }
 
-export function ArrowIcon({ size = 24, color, enabled = true }: IconProps) {
+export function ArrowIcon({ size = 24, color, enabled = true, className }: IconProps) {
   let activeColor: string = enabled ? "#111827" : "#787776";
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
       <path
         d="M16.175 11L11.275 6.10001C11.075 5.90001 10.979 5.66668 10.987 5.40001C10.995 5.13335 11.0993 4.90001 11.3 4.70001C11.5 4.51668 11.7333 4.42068 12 4.41201C12.2667 4.40335 12.5 4.49935 12.7 4.70001L19.3 11.3C19.4 11.4 19.471 11.5083 19.513 11.625C19.555 11.7417 19.5753 11.8667 19.574 12C19.5727 12.1333 19.5517 12.2583 19.511 12.375C19.4703 12.4917 19.3997 12.6 19.299 12.7L12.699 19.3C12.5157 19.4833 12.2863 19.575 12.011 19.575C11.7357 19.575 11.4983 19.4833 11.299 19.3C11.099 19.1 10.999 18.8623 10.999 18.587C10.999 18.3117 11.099 18.0743 11.299 17.875L16.175 13H5C4.71667 13 4.47901 12.904 4.28701 12.712C4.09501 12.52 3.99934 12.2827 4 12C4.00067 11.7173 4.09667 11.4797 4.288 11.287C4.47934 11.0943 4.71667 10.9987 5 11H16.175Z"
         fill={color ? color : activeColor}
@@ -268,10 +269,10 @@ export function ArrowIcon({ size = 24, color, enabled = true }: IconProps) {
   );
 }
 
-export function CallInIcon({ size = 24, color, enabled = true }: IconProps) {
+export function CallInIcon({ size = 24, color, enabled = true, className }: IconProps) {
   let activeColor: string = enabled ? "#111827" : "#787776";
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
       <path
         d="M17.3333 14.6667V6.66668H20V10.1333L26.6667 3.46667L28.5333 5.33334L21.8667 12H25.3333V14.6667H17.3333ZM26.6 28C23.8222 28 21.0778 27.3947 18.3667 26.184C15.6556 24.9733 13.1889 23.2565 10.9667 21.0333C8.74445 18.8102 7.028 16.3436 5.81733 13.6333C4.60667 10.9231 4.00089 8.17868 4 5.40001C4 5.00001 4.13333 4.66667 4.4 4.40001C4.66667 4.13334 5 4.00001 5.4 4.00001H10.8C11.1111 4.00001 11.3889 4.10579 11.6333 4.31734C11.8778 4.5289 12.0222 4.77867 12.0667 5.06667L12.9333 9.73334C12.9778 10.0889 12.9667 10.3889 12.9 10.6333C12.8333 10.8778 12.7111 11.0889 12.5333 11.2667L9.3 14.5333C9.74444 15.3556 10.272 16.1498 10.8827 16.916C11.4933 17.6822 12.1658 18.4213 12.9 19.1333C13.5889 19.8222 14.3111 20.4613 15.0667 21.0507C15.8222 21.64 16.6222 22.1787 17.4667 22.6667L20.6 19.5333C20.8 19.3333 21.0613 19.1836 21.384 19.084C21.7067 18.9845 22.0231 18.9565 22.3333 19L26.9333 19.9333C27.2444 20.0222 27.5 20.1836 27.7 20.4173C27.9 20.6511 28 20.912 28 21.2V26.6C28 27 27.8667 27.3333 27.6 27.6C27.3333 27.8667 27 28 26.6 28ZM8.03333 12L10.2333 9.80001L9.66667 6.66668H6.7C6.81111 7.57779 6.96667 8.47779 7.16667 9.36668C7.36667 10.2556 7.65556 11.1333 8.03333 12ZM19.9667 23.9333C20.8333 24.3111 21.7169 24.6111 22.6173 24.8333C23.5178 25.0556 24.4231 25.2 25.3333 25.2667V22.3333L22.2 21.7L19.9667 23.9333Z"
         fill={color ? color : activeColor}
