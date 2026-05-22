@@ -95,7 +95,7 @@ const callColumns: DataTableColumn<Call>[] = [
     cellClassName: "align-middle",
     render: (call) => (
       <div className="flex justify-center">
-        <Link to={`/call/${call.id}`} className="cursor-pointer rounded p-1 transition gover:bg-blue-200">
+        <Link to={`/call/${call.id}`} className="cursor-pointer rounded p-1 transition hover:bg-blue-200">
           <EyeIcon color="#1D4ED8" />
         </Link>
       </div>
