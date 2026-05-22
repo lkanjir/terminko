@@ -59,6 +59,10 @@ public final class ApiEndpoints {
         public static final String PUT = BASE + "/{id}";
 
         public static final String GET_COUNT = BASE + "/count";
+
+        public static final String GET_WORKING_COUNT = GET_COUNT + "/working";
+
+        public static final String GET_ON_LEAVE_COUNT = GET_COUNT + "/on-leave";
     }
 
     public static final class Scheduling{
