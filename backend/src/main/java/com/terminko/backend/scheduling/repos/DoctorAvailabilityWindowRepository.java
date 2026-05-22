@@ -19,12 +19,13 @@ public interface DoctorAvailabilityWindowRepository extends JpaRepository<Doctor
     """)
     void deleteForDoctorAndDateRange(Long doctorId, LocalDate fromDate, LocalDate toDate);
 
-    @EntityGraph(attributePaths = {"doctor", "doctor.specialization"})
+    @EntityGraph(attributePaths = {"doctor", "doctor.specializations"})
     @Query("""
-        select w
+        select distinct w
         from DoctorAvailabilityWindow w
+        join w.doctor.specializations s
         where (:doctorId is null or w.doctor.id = :doctorId)
-          and (:specializationId is null or w.doctor.specialization.id = :specializationId)
+          and (:specializationId is null or s.id = :specializationId)
           and w.doctor.isActive = true
           and w.endsAt > :from
           and w.startsAt < :to
