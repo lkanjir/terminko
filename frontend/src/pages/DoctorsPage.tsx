@@ -18,18 +18,15 @@ type DoctorFormData = {
   phoneNumber:string
 };
 
-const cardData = [
-  { title: "Total Doctors", value: 123, icon: <MorePeopleIcon color="#1D4ED8" />, colorBg: "#F5FBFF" },
-  { title: "Currently Available", value: 24, icon: <DoctorsIcon color="#22C55E" />, colorBg: "#F0FDF4" },
-  { title: "Doctors on Leave", value: 22, icon: <SunshadeIcon color="#f54900" />, colorBg: "#ffedd4" },
-];
-
 const DoctorsPage = () => {
   const { data: doctors, isLoading, isError } = useDoctors();
-  cardData[0].value=doctors?.content.length!;
-  cardData[1].value = doctors?.content.filter((d) => d.isActive).length!;
-  cardData[2].value=doctors?.content.filter((d)=>d.isActive==false).length!;
-  
+  const doctorsContent = doctors?.content ?? [];
+  const cardData = [
+    { title: "Total Doctors", value: doctorsContent.length, icon: <MorePeopleIcon color="#1D4ED8" />, colorBg: "#F5FBFF" },
+    { title: "Currently Available", value: doctorsContent.filter((d) => d.isActive).length, icon: <DoctorsIcon color="#22C55E" />, colorBg: "#F0FDF4" },
+    { title: "Doctors on Leave", value: doctorsContent.filter((d) => !d.isActive).length, icon: <SunshadeIcon color="#f54900" />, colorBg: "#ffedd4" },
+  ];
+
   const createMutation=useCreateDoctor();
   const updateMutation=useUpdateDoctor();
   const deleteMutation=useDeleteDoctor();
@@ -86,7 +83,7 @@ const DoctorsPage = () => {
   }
 
   function handleDelete(id: number) {
-    const shouldDelete = window.confirm("Are you sure you want to delete this specialization?");
+    const shouldDelete = window.confirm("Are you sure you want to delete this doctor?");
 
     if (!shouldDelete) {
       return;
