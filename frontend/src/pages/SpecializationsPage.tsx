@@ -152,15 +152,15 @@ const SpecializationsPage = () => {
     <section className="grid gap-8 px-8 items-center">
       <div className="page-header">
         <h1 className="text-3xl font-semibold text-slate-900">Specializations</h1>
-        <div className="flex justify-between align-center">
+        <div className="flex justify-between gap-2 items-start">
           <p className="mt-3 text-slate-600">Manage the medical specialties available in the system. Define new departments and assign professional staff.</p>
-          <button className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded flex items-center gap-2 cursor-pointer" onClick={openCreateModal}>
+          <button className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded flex items-center gap-2 cursor-pointer sm:w-auto whitespace-nowrap" onClick={openCreateModal}>
             <AddIcon color="#ffffff" /> Add Specialization
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-[1fr_1fr_1fr] gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {cardData.map((card, index) => (
           <BaseCard key={index} title={card.title} value={card.value} icon={card.icon} colorBg={card.colorBg} />
         ))}

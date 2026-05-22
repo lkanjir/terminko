@@ -36,7 +36,7 @@ const HomePage = () => {
         <h1 className="text-3xl font-semibold text-slate-900">Admin Dashboard</h1>
       </div>
 
-      <div className="grid grid-cols-[1fr_1fr_1fr_1fr] gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {cardData.map((card, index) => (
           <BaseCard key={index} title={card.title} value={card.value} icon={card.icon} colorBg={card.colorBg} />
         ))}
