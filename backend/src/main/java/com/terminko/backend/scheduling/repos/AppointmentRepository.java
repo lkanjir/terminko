@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface AppointmentRepository  extends JpaRepository<Appointment, Long> {
-    @EntityGraph(attributePaths = {"doctor", "doctor.specialization", "call"})
+    @EntityGraph(attributePaths = {"doctor", "doctor.specializations", "call"})
     @Query("""
         select a
         from Appointment a
@@ -22,12 +22,14 @@ public interface AppointmentRepository  extends JpaRepository<Appointment, Long>
 
     Optional<Appointment> findByIdempotencyKey(String idempotencyKey);
 
-    @EntityGraph(attributePaths = {"doctor", "doctor.specialization", "call"})
+    @EntityGraph(attributePaths = {"doctor", "doctor.specializations", "call"})
     @Query("""
         select a
         from Appointment a
         where a.doctor.id = :doctorId
           and a.status = :status
+<<<<<<< fix/extend-doctora-and-specialization
+=======
           and a.endsAt > :from
           and a.startsAt < :to
         order by a.startsAt asc
@@ -59,10 +61,38 @@ public interface AppointmentRepository  extends JpaRepository<Appointment, Long>
         select a
         from Appointment a
         where a.status = :status
+>>>>>>> main
           and a.endsAt > :from
           and a.startsAt < :to
         order by a.startsAt asc
     """)
+<<<<<<< fix/extend-doctora-and-specialization
+    List<Appointment> findForDoctorAndStatus(Long doctorId, AppointmentStatus status, OffsetDateTime from, OffsetDateTime to);
+
+    @EntityGraph(attributePaths = {"doctor", "doctor.specializations", "call"})
+    @Query("""
+        select a
+        from Appointment a
+        where a.doctor.id = :doctorId
+          and a.endsAt > :from
+          and a.startsAt < :to
+        order by a.startsAt asc
+    """)
+    List<Appointment> findForDoctor(Long doctorId, OffsetDateTime from, OffsetDateTime to);
+
+    @EntityGraph(attributePaths = {"doctor", "doctor.specializations", "call"})
+    @Query("""
+        select a
+        from Appointment a
+        where a.status = :status
+          and a.endsAt > :from
+          and a.startsAt < :to
+        order by a.startsAt asc
+    """)
+    List<Appointment> findForStatus(AppointmentStatus status, OffsetDateTime from, OffsetDateTime to);
+
+    @EntityGraph(attributePaths = {"doctor", "doctor.specializations", "call"})
+=======
     List<Appointment> findForStatus(
             AppointmentStatus status,
             OffsetDateTime from,
@@ -70,6 +100,7 @@ public interface AppointmentRepository  extends JpaRepository<Appointment, Long>
     );
 
     @EntityGraph(attributePaths = {"doctor", "doctor.specialization", "call"})
+>>>>>>> main
     @Query("""
         select a
         from Appointment a
