@@ -14,7 +14,9 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.TreeSet;
 
 @Entity
 @Table(name = "doctor_schedule_rules", schema = "terminko")
@@ -112,10 +114,14 @@ public class DoctorScheduleRule {
     }
 
     public void replaceDates(List<LocalDate> workDates) {
-        dates.clear();
-        workDates.stream()
-                .distinct()
-                .sorted()
+        var requestedDates = new TreeSet<>(workDates == null ? List.<LocalDate>of() : workDates);
+        dates.removeIf(date -> !requestedDates.contains(date.getWorkDate()));
+
+        var existingDates = new HashSet<LocalDate>();
+        dates.forEach(date -> existingDates.add(date.getWorkDate()));
+
+        requestedDates.stream()
+                .filter(workDate -> !existingDates.contains(workDate))
                 .map(workDate -> new DoctorScheduleRuleDate(this, workDate))
                 .forEach(dates::add);
     }

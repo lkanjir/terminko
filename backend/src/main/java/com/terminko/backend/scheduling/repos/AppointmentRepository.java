@@ -28,10 +28,45 @@ public interface AppointmentRepository  extends JpaRepository<Appointment, Long>
         from Appointment a
         where a.doctor.id = :doctorId
           and a.status = :status
+<<<<<<< fix/extend-doctora-and-specialization
+=======
           and a.endsAt > :from
           and a.startsAt < :to
         order by a.startsAt asc
     """)
+    List<Appointment> findForDoctorAndStatus(
+            Long doctorId,
+            AppointmentStatus status,
+            OffsetDateTime from,
+            OffsetDateTime to
+    );
+
+    @EntityGraph(attributePaths = {"doctor", "doctor.specialization", "call"})
+    @Query("""
+        select a
+        from Appointment a
+        where a.doctor.id = :doctorId
+          and a.endsAt > :from
+          and a.startsAt < :to
+        order by a.startsAt asc
+    """)
+    List<Appointment> findForDoctor(
+            Long doctorId,
+            OffsetDateTime from,
+            OffsetDateTime to
+    );
+
+    @EntityGraph(attributePaths = {"doctor", "doctor.specialization", "call"})
+    @Query("""
+        select a
+        from Appointment a
+        where a.status = :status
+>>>>>>> main
+          and a.endsAt > :from
+          and a.startsAt < :to
+        order by a.startsAt asc
+    """)
+<<<<<<< fix/extend-doctora-and-specialization
     List<Appointment> findForDoctorAndStatus(Long doctorId, AppointmentStatus status, OffsetDateTime from, OffsetDateTime to);
 
     @EntityGraph(attributePaths = {"doctor", "doctor.specializations", "call"})
@@ -57,6 +92,15 @@ public interface AppointmentRepository  extends JpaRepository<Appointment, Long>
     List<Appointment> findForStatus(AppointmentStatus status, OffsetDateTime from, OffsetDateTime to);
 
     @EntityGraph(attributePaths = {"doctor", "doctor.specializations", "call"})
+=======
+    List<Appointment> findForStatus(
+            AppointmentStatus status,
+            OffsetDateTime from,
+            OffsetDateTime to
+    );
+
+    @EntityGraph(attributePaths = {"doctor", "doctor.specialization", "call"})
+>>>>>>> main
     @Query("""
         select a
         from Appointment a
