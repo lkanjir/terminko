@@ -2,16 +2,6 @@ import { useState } from "react";
 import { ModifyIcon, TrashIcon } from "../icons";
 import type { Doctor } from "../../types/doctor";
 
-/*
-<td className="px-5 py-3 align-top text-sm font-semibold text-gray-900">
-                  <div className="flex flex-wrap gap-2">
-                    {doctor.specializations.map((spec, index) => (
-                      <span key={`${doctor.id}-${spec}-${index}`} className="basic-label inline-flex whitespace-nowrap">
-                        {spec}
-                      </span>
-                    ))}
-                  </div>
-                </td> */
 const DoctorsTable = ({ data, onEdit, onDelete }: { data: Doctor[]; onEdit: (doctor: Doctor) => void; onDelete: (id: number) => void }) => {
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -47,12 +37,16 @@ const DoctorsTable = ({ data, onEdit, onDelete }: { data: Doctor[]; onEdit: (doc
                 </td>
                 <td className="px-5 py-3 align-top text-sm text-gray-700 break-words">{doctor.address}</td>
                 <td className="px-5 py-3 align-top text-sm font-semibold text-gray-900 grid items-center break-words">
-                  <span>+3851234569876</span> <span className="text-gray-500 text-xs">fejk@mail.com</span>
+                  <span>{doctor.phoneNumber}</span> <span className="text-gray-500 text-xs">{doctor.email}</span>
                 </td>
                 <td className="px-5 py-3 align-top text-sm font-semibold text-gray-900">
-                  <span className="basic-label inline-flex whitespace-nowrap">
-                    {doctor.specialization.name}
-                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {doctor.specializations.map((spec, index) => (
+                      <span key={`${doctor.id}-${spec.id}-${index}`} className="basic-label inline-flex whitespace-nowrap">
+                        {spec.name}
+                      </span>
+                    ))}
+                  </div>
                 </td>
                 <td className="px-5 py-3 align-top text-sm">
                   <div className="flex gap-2 justify-start">
