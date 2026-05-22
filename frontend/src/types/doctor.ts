@@ -23,7 +23,7 @@ export interface CreateDoctorPayload{
 
 export interface UpdateDoctorPayload{
     fullName?:string,
-    specialization?:Specialization,
+    specialization:Specialization,
     address?:string,
     isActive?:boolean,
     defaultAppointmentMinutes?:number,

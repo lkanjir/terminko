@@ -4,26 +4,17 @@ import BaseCard from "../components/ui/BaseCard";
 import Modal from "../components/ui/Modal";
 import DoctorsForm from "../components/ui/DoctorsForms";
 import DoctorsTable from "../components/ui/DoctorsTable";
-
-type Doctor = {
-  id: number;
-  fullName: string;
-  isActive: boolean;
-  specializations: string[];
-  address: string;
-  email: string;
-  phone: string;
-  timezone: string;
-};
+import { useCreateDoctor, useDeleteDoctor, useDoctors, useUpdateDoctor } from "../hooks/useDoctors";
+import type { Doctor } from "../types/doctor";
+import type { Specialization } from "../types/specialization";
 
 type DoctorFormData = {
-  fullName: string;
-  isActive: boolean;
-  specializations: string[];
-  address: string;
-  email: string;
-  phone: string;
-  timezone: string;
+  fullName:string,
+  specialization:Specialization,
+  address:string,
+  isActive:boolean,
+  defaultAppointmentMinutes:number,
+  timeZone:string
 };
 
 const cardData = [
@@ -32,101 +23,60 @@ const cardData = [
   { title: "Doctors on Leave", value: 22, icon: <SunshadeIcon color="#f54900" />, colorBg: "#ffedd4" },
 ];
 
-const initDoctors: Doctor[] = [
-  {
-    id: 1,
-    fullName: "Dr. John Doe",
-    isActive: true,
-    specializations: ["Cardiology", "Internal Medicine"],
-    address: "123 Main St, City",
-    email: "john.doe@example.com",
-    phone: "+123456789",
-    timezone: "CET",
-  },
-  {
-    id: 2,
-    fullName: "Dr. Jane Smith",
-    isActive: true,
-    specializations: ["Pediatrics", "Allergy"],
-    address: "456 Oak Ave, City",
-    email: "jane.smith@example.com",
-    phone: "+123456789",
-    timezone: "CET",
-  },
-  {
-    id: 3,
-    fullName: "Dr. Pero Peric",
-    isActive: false,
-    specializations: ["Internal Medicine", "Allergy"],
-    address: "456 Varaždinska, City",
-    email: "pero.peric@example.com",
-    phone: "+123456789",
-    timezone: "CET",
-  },
-];
-
 const DoctorsPage = () => {
-  const [doctors, setDoctors] = useState<Doctor[]>(initDoctors);
+  const { data: doctors, isLoading, isError } = useDoctors();
+  cardData[0].value=doctors?.content.length!;
 
+  const createMutation=useCreateDoctor();
+  const updateMutation=useUpdateDoctor();
+  const deleteMutation=useDeleteDoctor();
+  
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState("create");
-  const [selectedSpecialization, setSelectedSpecialization] = useState<Doctor | null>(null);
+  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
 
   function openCreateModal() {
     setModalMode("create");
-    setSelectedSpecialization(null);
+    setSelectedDoctor(null);
     setIsModalOpen(true);
   }
 
   function openEditModal(doctor: Doctor) {
     setModalMode("edit");
-    setSelectedSpecialization(doctor);
+    setSelectedDoctor(doctor);
     setIsModalOpen(true);
   }
 
   function closeModal() {
     setIsModalOpen(false);
-    setSelectedSpecialization(null);
+    setSelectedDoctor(null);
   }
 
   function handleCreate(formData: DoctorFormData) {
-    const newDoctor: Doctor = {
-      id: doctors.length > 0 ? Math.max(...doctors.map((doctor) => doctor.id)) + 1 : 1,
-      fullName: formData.fullName,
+    createMutation.mutate(
+      {fullName: formData.fullName,
       isActive: formData.isActive,
-      specializations: formData.specializations,
+      specialization: formData.specialization,
       address: formData.address,
-      email: formData.email,
-      phone: formData.phone,
-      timezone: formData.timezone,
-    };
-
-    setDoctors((prev) => [...prev, newDoctor]);
-    console.log("Creating doctor with data:", newDoctor);
-
-    closeModal();
+      timeZone: formData.timeZone,
+    defaultAppointmentMinutes:1},
+      {onSuccess:closeModal}
+    )
   }
 
   function handleUpdate(formData: DoctorFormData) {
-    if (!selectedSpecialization) {
+    if (!selectedDoctor) {
       return;
     }
 
-    setDoctors((prev) =>
-      prev.map((doctor) =>
-        doctor.id === selectedSpecialization.id
-          ? {
-              ...doctor,
-              ...formData,
-            }
-          : doctor,
-      ),
+    updateMutation.mutate(
+      {id:selectedDoctor.id,payload:{fullName: formData.fullName,
+      isActive: formData.isActive,
+      specialization: formData.specialization,
+      address: formData.address,
+      timeZone: formData.timeZone,
+    defaultAppointmentMinutes:1}}
     );
-    console.log("Updating doctor with data:", formData);
-
-    alert("Doctor updated successfully!");
-
-    closeModal();
   }
 
   function handleDelete(id: number) {
@@ -136,9 +86,11 @@ const DoctorsPage = () => {
       return;
     }
 
-    setDoctors((prev) => prev.filter((doctor) => doctor.id !== id));
-    console.log("Deleting specialization with id:", id);
+    deleteMutation.mutate(id);
   }
+
+  if (isLoading) return <div>Učitavanje...</div>;
+  if (isError) return <div>Greška.</div>;
 
   return (
     <section className="grid gap-8 px-8 items-center">
@@ -158,10 +110,10 @@ const DoctorsPage = () => {
         ))}
       </div>
 
-      <DoctorsTable data={doctors} onEdit={openEditModal} onDelete={handleDelete} />
+      <DoctorsTable data={doctors?.content ?? []} onEdit={openEditModal} onDelete={handleDelete} />
 
       <Modal isOpen={isModalOpen} onClose={closeModal} title={modalMode === "create" ? "Add Doctor" : "Edit Doctor"}>
-        <DoctorsForm mode={modalMode} initialData={selectedSpecialization} onSubmit={modalMode === "create" ? handleCreate : handleUpdate} onCancel={closeModal} />
+        <DoctorsForm mode={modalMode} initialData={selectedDoctor} onSubmit={modalMode === "create" ? handleCreate : handleUpdate} onCancel={closeModal} />
       </Modal>
     </section>
   );
