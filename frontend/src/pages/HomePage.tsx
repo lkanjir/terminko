@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { CallInIcon, EyeIcon, MorePeopleIcon, SpecializationsIcon, TimeDecreseIcon } from "../components/icons";
 import type { DashboardCardItem } from "../components/ui/DashboardCardsSection";
 import DashboardCardsSection from "../components/ui/DashboardCardsSection";
@@ -92,11 +93,11 @@ const callColumns: DataTableColumn<Call>[] = [
     header: "Actions",
     widthClassName: "w-[10%]",
     cellClassName: "align-middle",
-    render: () => (
+    render: (call) => (
       <div className="flex justify-center">
-        <button type="button" className="cursor-pointer rounded p-1 transition hover:bg-blue-200">
+        <Link to={`/call/${call.id}`} className="cursor-pointer rounded p-1 transition hover:bg-blue-200">
           <EyeIcon color="#1D4ED8" />
-        </button>
+        </Link>
       </div>
     ),
   },
