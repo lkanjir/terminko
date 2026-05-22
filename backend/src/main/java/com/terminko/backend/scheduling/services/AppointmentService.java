@@ -149,7 +149,7 @@ public class AppointmentService {
         if (!to.isAfter(from))
             throw new BusinessValidationException("Query to must be after from.");
 
-        return appointmentRepository.findForQuery(doctorId, status, from, to).stream()
+        return findAppointments(doctorId, from, to, status).stream()
                 .map(mapper::toResponse)
                 .toList();
     }
@@ -208,6 +208,19 @@ public class AppointmentService {
     private String normalize(String value) {
         if (value == null || value.isBlank()) return null;
         return value.trim();
+    }
+
+    private List<Appointment> findAppointments(Long doctorId, java.time.OffsetDateTime from, java.time.OffsetDateTime to, AppointmentStatus status) {
+        if (doctorId != null && status != null) {
+            return appointmentRepository.findForDoctorAndStatus(doctorId, status, from, to);
+        }
+        if (doctorId != null) {
+            return appointmentRepository.findForDoctor(doctorId, from, to);
+        }
+        if (status != null) {
+            return appointmentRepository.findForStatus(status, from, to);
+        }
+        return appointmentRepository.findForRange(from, to);
     }
 
     private void validateStatusTransition(AppointmentStatus current, AppointmentStatus requested) {
