@@ -73,4 +73,8 @@ public class SpecializationService {
 
         specializationRepository.delete(specialization);
     }
+
+    public Long getCount() {
+        return specializationRepository.count();
+    }
 }
