@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { AddIcon, CheckmarkIcon, DoctorsIcon, SpecializationsIcon } from "../components/icons";
+import { AddIcon, CheckmarkIcon, DoctorsIcon, ModifyIcon, SpecializationsIcon, TrashIcon } from "../components/icons";
 import Modal from "../components/ui/Modal";
 import SpecializationForm, { type SpecializationFormData } from "../components/ui/SpecializationsForms";
-import SpecializationsTable from "../components/ui/SpecializationsTable";
 import DashboardPageHeader from "../components/ui/DashboardPageHeader";
 import type { DashboardCardItem } from "../components/ui/DashboardCardsSection";
 import DashboardCardsSection from "../components/ui/DashboardCardsSection";
+import DataTable, { type DataTableColumn } from "../components/ui/DataTable";
 
 type Specialization = {
   id: number;
@@ -144,6 +144,46 @@ const SpecializationsPage = () => {
     console.log("Deleting specialization with id:", id);
   }
 
+  const specializationColumns: DataTableColumn<Specialization>[] = [
+    {
+      id: "name",
+      header: "Specialization",
+      widthClassName: "w-[24%]",
+      cellClassName: "font-semibold",
+      render: (specialization) => specialization.name,
+    },
+    {
+      id: "doctorsCount",
+      header: "Number of Doctors",
+      widthClassName: "w-[16%]",
+      cellClassName: "font-semibold",
+      render: (specialization) => specialization.doctorsCount,
+    },
+    {
+      id: "description",
+      header: "Description",
+      cellClassName: "text-gray-700",
+      render: (specialization) => specialization.description,
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      widthClassName: "w-[12%]",
+      headerClassName: "text-right",
+      cellClassName: "text-right",
+      render: (specialization) => (
+        <div className="flex justify-end gap-2">
+          <button type="button" className="cursor-pointer rounded p-1 transition hover:bg-blue-200" onClick={() => openEditModal(specialization)}>
+            <ModifyIcon />
+          </button>
+          <button type="button" className="cursor-pointer rounded p-1 transition hover:bg-red-200" onClick={() => handleDelete(specialization.id)}>
+            <TrashIcon />
+          </button>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <section className="grid gap-8 px-8 items-center">
       <DashboardPageHeader
@@ -158,7 +198,7 @@ const SpecializationsPage = () => {
 
       <DashboardCardsSection cards={cardData} />
 
-      <SpecializationsTable data={specializations} onEdit={openEditModal} onDelete={handleDelete} />
+      <DataTable data={specializations} columns={specializationColumns} getRowKey={(specialization) => specialization.id} />
 
       <Modal isOpen={isModalOpen} onClose={closeModal} title={modalMode === "create" ? "Add Specialization" : "Edit Specialization"}>
         <SpecializationForm mode={modalMode} initialData={selectedSpecialization} onSubmit={modalMode === "create" ? handleCreate : handleUpdate} onCancel={closeModal} />

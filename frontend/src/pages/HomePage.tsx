@@ -1,8 +1,8 @@
-import { CallInIcon, MorePeopleIcon, SpecializationsIcon, TimeDecreseIcon } from "../components/icons";
-import CallsTable from "../components/ui/CallsTable";
+import { CallInIcon, EyeIcon, MorePeopleIcon, SpecializationsIcon, TimeDecreseIcon } from "../components/icons";
 import type { DashboardCardItem } from "../components/ui/DashboardCardsSection";
 import DashboardCardsSection from "../components/ui/DashboardCardsSection";
 import DashboardPageHeader from "../components/ui/DashboardPageHeader";
+import DataTable, { type DataTableColumn } from "../components/ui/DataTable";
 
 type Call = {
   id: number;
@@ -11,6 +11,35 @@ type Call = {
   duration: number;
   details: string;
 };
+
+function getDurationFormat(duration: number) {
+  const minutes = Math.floor(duration / 60);
+  const seconds = duration % 60;
+
+  if (minutes === 0) {
+    return `${seconds}sec`;
+  }
+
+  return `${minutes}min ${seconds}sec`;
+}
+
+function formatTimestamp(timestamp: string) {
+  const date = new Date(timestamp);
+  const today = new Date();
+
+  const isToday = date.getDate() === today.getDate() && date.getMonth() === today.getMonth() && date.getFullYear() === today.getFullYear();
+
+  const time = date.toLocaleTimeString("hr-HR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  if (isToday) {
+    return `Today, ${time}`;
+  }
+
+  return `${date.toLocaleDateString("hr-HR")}, ${time}`;
+}
 
 const cardData: DashboardCardItem[] = [
   { title: "Total Doctors", value: 24, icon: <MorePeopleIcon color="#1D4ED8" />, colorBg: "#F5FBFF" },
@@ -31,6 +60,48 @@ const initCalls: Call[] = [
   { id: 9, phoneNumber: "+385 91 999 9999", timestamp: "2026-05-20T12:14:00", duration: 336, details: "Lab results discussion" },
 ];
 
+const callColumns: DataTableColumn<Call>[] = [
+  {
+    id: "phoneNumber",
+    header: "Phone number",
+    widthClassName: "w-[16%]",
+    cellClassName: "font-semibold",
+    render: (call) => call.phoneNumber,
+  },
+  {
+    id: "timestamp",
+    header: "Timestamp",
+    widthClassName: "w-[16%]",
+    cellClassName: "text-gray-700 break-words",
+    render: (call) => formatTimestamp(call.timestamp),
+  },
+  {
+    id: "duration",
+    header: "Duration",
+    widthClassName: "w-[16%]",
+    render: (call) => getDurationFormat(call.duration),
+  },
+  {
+    id: "details",
+    header: "Details",
+    widthClassName: "w-[42%]",
+    render: (call) => call.details,
+  },
+  {
+    id: "actions",
+    header: "Actions",
+    widthClassName: "w-[10%]",
+    cellClassName: "align-middle",
+    render: () => (
+      <div className="flex justify-center">
+        <button type="button" className="cursor-pointer rounded p-1 transition hover:bg-blue-200">
+          <EyeIcon color="#1D4ED8" />
+        </button>
+      </div>
+    ),
+  },
+];
+
 const HomePage = () => {
   return (
     <section className="grid gap-8 px-8 items-center">
@@ -38,7 +109,7 @@ const HomePage = () => {
 
       <DashboardCardsSection cards={cardData} />
 
-      <CallsTable data={initCalls} />
+      <DataTable data={initCalls} columns={callColumns} getRowKey={(call) => call.id} tableMinWidthClassName="min-w-[980px]" emptyRowHeightClassName="h-[24px]" />
     </section>
   );
 };

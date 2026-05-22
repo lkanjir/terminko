@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { AddIcon, DoctorsIcon, MorePeopleIcon, SunshadeIcon } from "../components/icons";
+import { AddIcon, DoctorsIcon, ModifyIcon, MorePeopleIcon, SunshadeIcon, TrashIcon } from "../components/icons";
 import Modal from "../components/ui/Modal";
 import DoctorsForm, { type DoctorsFormData } from "../components/ui/DoctorsForms";
-import DoctorsTable from "../components/ui/DoctorsTable";
 import DashboardPageHeader from "../components/ui/DashboardPageHeader";
 import type { DashboardCardItem } from "../components/ui/DashboardCardsSection";
 import DashboardCardsSection from "../components/ui/DashboardCardsSection";
+import DataTable, { type DataTableColumn } from "../components/ui/DataTable";
 
 type Doctor = {
   id: number;
@@ -132,6 +132,68 @@ const DoctorsPage = () => {
     console.log("Deleting specialization with id:", id);
   }
 
+  const doctorColumns: DataTableColumn<Doctor>[] = [
+    {
+      id: "fullName",
+      header: "Full name",
+      widthClassName: "w-[16%]",
+      cellClassName: "font-semibold",
+      render: (doctor) => (
+        <>
+          <div className={["mt-2 mr-2 float-left h-2 w-2 rounded-full", doctor.isActive ? "bg-green-500" : "bg-red-500"].join(" ")}></div>
+          {doctor.fullName}
+        </>
+      ),
+    },
+    {
+      id: "address",
+      header: "Address",
+      widthClassName: "w-[16%]",
+      cellClassName: "text-gray-700 break-words",
+      render: (doctor) => doctor.address,
+    },
+    {
+      id: "contact",
+      header: "Contact",
+      widthClassName: "w-[16%]",
+      render: (doctor) => (
+        <div className="grid items-center break-words">
+          <span>{doctor.phone}</span>
+          <span className="text-xs text-gray-500">{doctor.email}</span>
+        </div>
+      ),
+    },
+    {
+      id: "specializations",
+      header: "Specializations",
+      widthClassName: "w-[42%]",
+      render: (doctor) => (
+        <div className="flex flex-wrap gap-2">
+          {doctor.specializations.map((specialization, index) => (
+            <span key={`${doctor.id}-${specialization}-${index}`} className="basic-label inline-flex whitespace-nowrap">
+              {specialization}
+            </span>
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      widthClassName: "w-[10%]",
+      render: (doctor) => (
+        <div className="flex justify-start gap-2">
+          <button type="button" className="cursor-pointer rounded p-1 transition hover:bg-blue-200" onClick={() => openEditModal(doctor)}>
+            <ModifyIcon />
+          </button>
+          <button type="button" className="cursor-pointer rounded p-1 transition hover:bg-red-200" onClick={() => handleDelete(doctor.id)}>
+            <TrashIcon />
+          </button>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <section className="grid gap-8 px-8 items-center">
       <DashboardPageHeader
@@ -146,7 +208,7 @@ const DoctorsPage = () => {
 
       <DashboardCardsSection cards={cardData} />
 
-      <DoctorsTable data={doctors} onEdit={openEditModal} onDelete={handleDelete} />
+      <DataTable data={doctors} columns={doctorColumns} getRowKey={(doctor) => doctor.id} tableMinWidthClassName="min-w-[980px]" />
 
       <Modal isOpen={isModalOpen} onClose={closeModal} title={modalMode === "create" ? "Add Doctor" : "Edit Doctor"}>
         <DoctorsForm mode={modalMode} initialData={selectedSpecialization} onSubmit={modalMode === "create" ? handleCreate : handleUpdate} onCancel={closeModal} />
