@@ -13,7 +13,9 @@ type DoctorFormData = {
   address:string,
   isActive:boolean,
   defaultAppointmentMinutes:number,
-  timeZone:string
+  timeZone:string,
+  email:string,
+  phoneNumber:string
 };
 
 const cardData = [
@@ -25,7 +27,9 @@ const cardData = [
 const DoctorsPage = () => {
   const { data: doctors, isLoading, isError } = useDoctors();
   cardData[0].value=doctors?.content.length!;
-
+  cardData[1].value = doctors?.content.filter((d) => d.isActive).length!;
+  cardData[2].value=doctors?.content.filter((d)=>d.isActive==false).length!;
+  
   const createMutation=useCreateDoctor();
   const updateMutation=useUpdateDoctor();
   const deleteMutation=useDeleteDoctor();
@@ -57,7 +61,9 @@ const DoctorsPage = () => {
       specializationIds: formData.specializations,
       address: formData.address,
       timeZone: formData.timeZone,
-    defaultAppointmentMinutes:1},
+      email:formData.email,
+      phoneNumber:formData.phoneNumber,
+      defaultAppointmentMinutes:30},
       {onSuccess:closeModal}
     )
   }
@@ -71,8 +77,11 @@ const DoctorsPage = () => {
       {id:selectedDoctor.id,payload:{fullName: formData.fullName,
       specializationIds: formData.specializations,
       address: formData.address,
+      email:formData.email,
+      phoneNumber:formData.phoneNumber,
       timeZone: formData.timeZone,
-    defaultAppointmentMinutes:1}}
+    defaultAppointmentMinutes:30}},
+    {onSuccess:closeModal}
     );
   }
 

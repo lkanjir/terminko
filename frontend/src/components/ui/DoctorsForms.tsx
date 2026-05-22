@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { CloseIcon } from "../icons";
+import { useSpecializations } from "../../hooks/useSpecializations";
 
 type DoctorsFormProps = {
   mode: string;
@@ -11,47 +12,59 @@ type DoctorsFormProps = {
 type DoctorsFormState = {
   fullName: string;
   isActive: boolean;
-  specializations: string[];
+  specializations: number[];
   address: string;
   email: string;
-  phone: string;
-  timezone: string;
+  phoneNumber: string;
+  timeZone: string;
 };
 
-const allSpecializations = ["Cardiology", "Internal Medicine", "Pediatrics", "Allergy", "Dermatology", "Neurology", "Orthopedics", "Psychiatry", "Radiology", "Surgery"];
 const allTimezones = ["CET", "UTC", "EST", "PST", "MST", "GMT", "EET", "IST", "JST", "AEST"];
 
 export default function DoctorsForm({ mode, initialData, onSubmit, onCancel }: DoctorsFormProps) {
-  const [formData, setFormData] = useState<DoctorsFormState>({ fullName: "", isActive: true, specializations: [], address: "", email: "", phone: "", timezone: "" });
-  const [selectedSpecialization, setSelectedSpecialization] = useState(allSpecializations[0]);
-  const availableSpecializations = allSpecializations.filter((spec) => !formData.specializations.includes(spec));
+  const { data: specializationsData } = useSpecializations();
+  const allSpecializations = specializationsData?.content ?? [];
+
+  const [formData, setFormData] = useState<DoctorsFormState>({
+    fullName: "", isActive: true, specializations: [], address: "", email: "", phoneNumber: "", timeZone: "CET"
+  });
+  const [selectedSpecializationId, setSelectedSpecializationId] = useState<number | null>(null);
+
+  const availableSpecializations = allSpecializations.filter(
+    (spec) => !formData.specializations.includes(spec.id)
+  );
+
+  useEffect(() => {
+    if (allSpecializations.length > 0 && selectedSpecializationId === null) {
+      setSelectedSpecializationId(availableSpecializations[0]?.id ?? null);
+    }
+  }, [allSpecializations]);
 
   useEffect(() => {
     if (initialData) {
       setFormData({
         fullName: initialData.fullName || "",
         isActive: initialData.isActive ?? true,
-        specializations: initialData.specializations || [],
+        specializations: initialData.specializations?.map((s: any) => s.id) || [],
         address: initialData.address || "",
         email: initialData.email || "",
-        phone: initialData.phone || "",
-        timezone: initialData.timezone || "CET",
+        phoneNumber: initialData.phoneNumber || "",
+        timeZone: initialData.timeZone || "CET",
       });
     } else {
-      setFormData({ fullName: "", isActive: true, specializations: [], address: "", email: "", phone: "", timezone: "" });
+      setFormData({ fullName: "", isActive: true, specializations: [], address: "", email: "", phoneNumber: "", timeZone: "" });
     }
   }, [initialData]);
 
   useEffect(() => {
-    if (availableSpecializations.length === 0) {
-      setSelectedSpecialization("");
-      return;
+    if (availableSpecializations.length > 0) {
+      if (!availableSpecializations.find((s) => s.id === selectedSpecializationId)) {
+        setSelectedSpecializationId(availableSpecializations[0].id);
+      }
+    } else {
+      setSelectedSpecializationId(null);
     }
-
-    if (!availableSpecializations.includes(selectedSpecialization)) {
-      setSelectedSpecialization(availableSpecializations[0]);
-    }
-  }, [availableSpecializations, selectedSpecialization]);
+  }, [formData.specializations, allSpecializations]);
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const { name, value } = e.target;
@@ -60,40 +73,32 @@ export default function DoctorsForm({ mode, initialData, onSubmit, onCancel }: D
 
   function handleSelectChange(e: React.ChangeEvent<HTMLSelectElement>) {
     const { name, value } = e.target;
-
     if (name === "specializationSelect") {
-      setSelectedSpecialization(value);
+      setSelectedSpecializationId(Number(value));
       return;
     }
-
     setFormData((prev) => ({ ...prev, [name]: value }));
+  }
+
+  function handleAddSpecialization() {
+    if (selectedSpecializationId === null) return;
+    if (formData.specializations.includes(selectedSpecializationId)) return;
+    setFormData((prev) => ({
+      ...prev,
+      specializations: [...prev.specializations, selectedSpecializationId],
+    }));
+  }
+
+  function handleRemoveSpecialization(idToRemove: number) {
+    setFormData((prev) => ({
+      ...prev,
+      specializations: prev.specializations.filter((id) => id !== idToRemove),
+    }));
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     onSubmit(formData);
-  }
-
-  function handleAddSpecialization() {
-    if (!selectedSpecialization) {
-      return;
-    }
-
-    if (formData.specializations.includes(selectedSpecialization)) {
-      return;
-    }
-
-    setFormData((prev) => ({
-      ...prev,
-      specializations: [...prev.specializations, selectedSpecialization],
-    }));
-  }
-
-  function handleRemoveSpecialization(specToRemove: string) {
-    setFormData((prev) => ({
-      ...prev,
-      specializations: prev.specializations.filter((spec) => spec !== specToRemove),
-    }));
   }
 
   return (
@@ -147,14 +152,14 @@ export default function DoctorsForm({ mode, initialData, onSubmit, onCancel }: D
       </div>
 
       <div>
-        <label htmlFor="phone" className="mb-1 block text-sm font-medium text-gray-700">
+        <label htmlFor="phoneNumber" className="mb-1 block text-sm font-medium text-gray-700">
           Phone
         </label>
         <input
           type="text"
-          name="phone"
-          id="phone"
-          value={formData.phone}
+          name="phoneNumber"
+          id="phoneNumber"
+          value={formData.phoneNumber}
           onChange={handleChange}
           className="w-full rounded-xl border border-gray-200 px-4 py-2 text-sm outline-none focus:border-slate-500"
           placeholder="Npr. 123-456-7890"
@@ -171,14 +176,14 @@ export default function DoctorsForm({ mode, initialData, onSubmit, onCancel }: D
             <select
               name="specializationSelect"
               id="specializationSelect"
-              value={selectedSpecialization}
+              value={selectedSpecializationId ?? ""}
               onChange={handleSelectChange}
               className=" select-element"
               disabled={availableSpecializations.length === 0}
             >
               {availableSpecializations.map((spec) => (
-                <option key={spec} value={spec}>
-                  {spec}
+                <option key={spec.id} value={spec.id}>
+                  {spec.name}
                 </option>
               ))}
             </select>
@@ -190,14 +195,17 @@ export default function DoctorsForm({ mode, initialData, onSubmit, onCancel }: D
             </span>
           </div>
           <div className="mt-2 flex flex-wrap gap-2">
-            {formData.specializations.map((spec: string, index: number) => (
-              <span key={index} className="basic-label flex items-center content-center  gap-1">
-                {spec}{" "}
-                <div onClick={() => handleRemoveSpecialization(spec)} className="flex items-center mt-1 p-1 h-full hover:bg-gray-300 rounded cursor-pointer">
-                  <CloseIcon size={12} />
-                </div>
-              </span>
-            ))}
+            {formData.specializations.map((id) => {
+              const spec = allSpecializations.find((s) => s.id === id);
+              return (
+                <span key={id} className="basic-label flex items-center gap-1">
+                  {spec?.name}
+                  <div onClick={() => handleRemoveSpecialization(id)} className="flex items-center mt-1 p-1 hover:bg-gray-300 rounded cursor-pointer">
+                    <CloseIcon size={12} />
+                  </div>
+                </span>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -207,7 +215,7 @@ export default function DoctorsForm({ mode, initialData, onSubmit, onCancel }: D
           Timezone
         </label>
         <div className="flex">
-          <select name="timezone" id="timezone" value={formData.timezone} onChange={handleSelectChange} className="select-element">
+          <select name="timeZone" id="timeZone" value={formData.timeZone} onChange={handleSelectChange} className="select-element">
             {allTimezones.map((tz) => (
               <option key={tz} value={tz}>
                 {tz}
