@@ -1,5 +1,6 @@
 package com.terminko.backend.scheduling.services;
 
+import com.terminko.backend.doctors.Doctor;
 import com.terminko.backend.scheduling.dtos.AvailabilityDoctorResponse;
 import com.terminko.backend.scheduling.dtos.AvailabilitySlotResponse;
 import com.terminko.backend.scheduling.entity.Appointment;
@@ -8,6 +9,7 @@ import com.terminko.backend.scheduling.repos.AppointmentRepository;
 import com.terminko.backend.scheduling.repos.DoctorAvailabilityWindowRepository;
 import com.terminko.backend.shared.DateTimeExtensions;
 import com.terminko.backend.shared.exception.BusinessValidationException;
+import com.terminko.backend.specializations.Specialization;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -118,7 +120,7 @@ public class AvailabilityQueryService {
                 var slotStart = cursor.toOffsetDateTime();
                 var slotEnd = cursor.plusMinutes(duration).toOffsetDateTime();
                 if (!overlaps(appointmentsByDoctor.getOrDefault(doctor.getId(), List.of()), slotStart, slotEnd)) {
-                    var specialization = doctor.getSpecialization();
+                    var specialization = resolveSpecialization(doctor, specializationId);
                     slots.add(new AvailabilitySlotResponse(
                             doctor.getId(),
                             doctor.getFullName(),
@@ -138,6 +140,19 @@ public class AvailabilityQueryService {
                         .thenComparing(AvailabilitySlotResponse::doctorId))
                 .limit(limit)
                 .toList();
+    }
+
+    private Specialization resolveSpecialization(Doctor doctor, Long specializationId) {
+        if (specializationId != null) {
+            return doctor.getSpecializations().stream()
+                    .filter(specialization -> specialization.getId().equals(specializationId))
+                    .findFirst()
+                    .orElseThrow(() -> new BusinessValidationException("Doctor does not have specialization: " + specializationId));
+        }
+
+        return doctor.getSpecializations().stream()
+                .findFirst()
+                .orElseThrow(() -> new BusinessValidationException("Doctor requires at least one specialization."));
     }
 
     private ZonedDateTime alignUp(OffsetDateTime value, ZoneId zone) {

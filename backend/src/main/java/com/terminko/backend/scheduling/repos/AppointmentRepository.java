@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface AppointmentRepository  extends JpaRepository<Appointment, Long> {
-    @EntityGraph(attributePaths = {"doctor", "doctor.specialization", "call"})
+    @EntityGraph(attributePaths = {"doctor", "doctor.specializations", "call"})
     @Query("""
         select a
         from Appointment a
@@ -22,17 +22,49 @@ public interface AppointmentRepository  extends JpaRepository<Appointment, Long>
 
     Optional<Appointment> findByIdempotencyKey(String idempotencyKey);
 
-    @EntityGraph(attributePaths = {"doctor", "doctor.specialization", "call"})
+    @EntityGraph(attributePaths = {"doctor", "doctor.specializations", "call"})
     @Query("""
         select a
         from Appointment a
-        where (:doctorId is null or a.doctor.id = :doctorId)
-          and (:status is null or a.status = :status)
+        where a.doctor.id = :doctorId
+          and a.status = :status
           and a.endsAt > :from
           and a.startsAt < :to
         order by a.startsAt asc
     """)
-    List<Appointment> findForQuery(Long doctorId, AppointmentStatus status, OffsetDateTime from, OffsetDateTime to);
+    List<Appointment> findForDoctorAndStatus(Long doctorId, AppointmentStatus status, OffsetDateTime from, OffsetDateTime to);
+
+    @EntityGraph(attributePaths = {"doctor", "doctor.specializations", "call"})
+    @Query("""
+        select a
+        from Appointment a
+        where a.doctor.id = :doctorId
+          and a.endsAt > :from
+          and a.startsAt < :to
+        order by a.startsAt asc
+    """)
+    List<Appointment> findForDoctor(Long doctorId, OffsetDateTime from, OffsetDateTime to);
+
+    @EntityGraph(attributePaths = {"doctor", "doctor.specializations", "call"})
+    @Query("""
+        select a
+        from Appointment a
+        where a.status = :status
+          and a.endsAt > :from
+          and a.startsAt < :to
+        order by a.startsAt asc
+    """)
+    List<Appointment> findForStatus(AppointmentStatus status, OffsetDateTime from, OffsetDateTime to);
+
+    @EntityGraph(attributePaths = {"doctor", "doctor.specializations", "call"})
+    @Query("""
+        select a
+        from Appointment a
+        where a.endsAt > :from
+          and a.startsAt < :to
+        order by a.startsAt asc
+    """)
+    List<Appointment> findForRange(OffsetDateTime from, OffsetDateTime to);
 
     @Query("""
         select a
