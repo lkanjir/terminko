@@ -7,7 +7,6 @@ import com.terminko.backend.shared.exception.ResourceNotFoundException;
 import com.terminko.backend.specializations.Specialization;
 import com.terminko.backend.specializations.SpecializationRepository;
 import com.terminko.backend.specializations.SpecializationResponse;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 
@@ -16,6 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DateTimeException;
 import java.time.ZoneId;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 @Service
 public class DoctorService {
@@ -23,7 +25,7 @@ public class DoctorService {
     private final SpecializationRepository specializationRepository;
     private final AvailabilityGenerationService availabilityGenerationService;
 
-    public DoctorService(DoctorRepository doctorRepository, DoctorMapper doctorMapper, SpecializationRepository specializationRepository, AvailabilityGenerationService availabilityGenerationService){
+    public DoctorService(DoctorRepository doctorRepository, SpecializationRepository specializationRepository, AvailabilityGenerationService availabilityGenerationService){
         this.doctorRepository=doctorRepository;
         this.specializationRepository = specializationRepository;
         this.availabilityGenerationService = availabilityGenerationService;
@@ -41,13 +43,15 @@ public class DoctorService {
 
     @Transactional
     public DoctorResponse createDoctor(DoctorCreateRequest doctorCreateRequest){
-        var specialization = getSpecialization(doctorCreateRequest.specializationId());
+        var specializations = getSpecializations(doctorCreateRequest);
         validateSchedulingDefaults(doctorCreateRequest.defaultAppointmentMinutes(), doctorCreateRequest.timeZone());
         var doctor = doctorRepository.save(
                 new Doctor(
                         doctorCreateRequest.fullName(),
                         doctorCreateRequest.address(),
-                        specialization,
+                        normalize(doctorCreateRequest.email()),
+                        normalize(doctorCreateRequest.phoneNumber()),
+                        specializations,
                         doctorCreateRequest.defaultAppointmentMinutes(),
                         doctorCreateRequest.timeZone()
                 )
@@ -59,12 +63,14 @@ public class DoctorService {
     @Transactional
     public DoctorResponse updateDoctor(Long id, DoctorCreateRequest doctorCreateRequest){
         var doctor = doctorRepository.findByIdForUpdate(id).orElseThrow(()->new ResourceNotFoundException("Doctor "+id+" not found"));
-        var specialization = getSpecialization(doctorCreateRequest.specializationId());
+        var specializations = getSpecializations(doctorCreateRequest);
         validateSchedulingDefaults(doctorCreateRequest.defaultAppointmentMinutes(), doctorCreateRequest.timeZone());
         doctor.update(
                 doctorCreateRequest.fullName(),
                 doctorCreateRequest.address(),
-                specialization,
+                normalize(doctorCreateRequest.email()),
+                normalize(doctorCreateRequest.phoneNumber()),
+                specializations,
                 doctorCreateRequest.defaultAppointmentMinutes(),
                 doctorCreateRequest.timeZone()
         );
@@ -79,9 +85,33 @@ public class DoctorService {
         doctorRepository.delete(doctor);
     }
 
-    private Specialization getSpecialization(Long id) {
-        return specializationRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Specialization not found: " + id));
+    private Set<Specialization> getSpecializations(DoctorCreateRequest request) {
+        var specializationIds = normalizeSpecializationIds(request);
+        var specializations = specializationRepository.findAllById(specializationIds);
+
+        if (specializations.size() != specializationIds.size()) {
+            var foundIds = specializations.stream().map(Specialization::getId).collect(java.util.stream.Collectors.toSet());
+            var missingId = specializationIds.stream()
+                    .filter(id -> !foundIds.contains(id))
+                    .findFirst()
+                    .orElseThrow();
+            throw new ResourceNotFoundException("Specialization not found: " + missingId);
+        }
+
+        var byId = specializations.stream()
+                .collect(java.util.stream.Collectors.toMap(Specialization::getId, specialization -> specialization));
+        var ordered = new LinkedHashSet<Specialization>();
+        specializationIds.forEach(id -> ordered.add(byId.get(id)));
+        return ordered;
+    }
+
+    private List<Long> normalizeSpecializationIds(DoctorCreateRequest request) {
+        var ids = new LinkedHashSet<Long>();
+        ids.addAll(request.specializationIds());
+        if (ids.isEmpty()) {
+            throw new BusinessValidationException("Doctor requires at least one specialization.");
+        }
+        return ids.stream().toList();
     }
 
     private void validateSchedulingDefaults(Integer defaultAppointmentMinutes, String timeZone) {
@@ -97,14 +127,10 @@ public class DoctorService {
     }
 
     private DoctorResponse toResponse(Doctor doctor){
-        var specialization = doctor.getSpecialization();
-        var specializationResponse = new SpecializationResponse(
-                specialization.getId(),
-                specialization.getName(),
-                specialization.getDescription(),
-                specialization.getCreatedAt(),
-                specialization.getUpdatedAt()
-        );
+        var specializations = doctor.getSpecializations().stream()
+                .map(this::toSpecializationResponse)
+                .toList();
+        var primarySpecialization = specializations.getFirst();
 
         return new DoctorResponse(
                 doctor.getId(),
@@ -112,11 +138,32 @@ public class DoctorService {
                 doctor.isActive(),
                 doctor.getCreatedAt(),
                 doctor.getUpdatedAt(),
-                specializationResponse,
+                primarySpecialization,
+                specializations,
                 doctor.getAddress(),
+                doctor.getEmail(),
+                doctor.getPhoneNumber(),
                 doctor.getDefaultAppointmentMinutes(),
                 doctor.getTimeZone()
         );
     }
 
+    private SpecializationResponse toSpecializationResponse(Specialization specialization) {
+        return new SpecializationResponse(
+                specialization.getId(),
+                specialization.getName(),
+                specialization.getDescription(),
+                specialization.getCreatedAt(),
+                specialization.getUpdatedAt()
+        );
+    }
+
+    private String normalize(String value) {
+        if (value == null || value.isBlank()) return null;
+        return value.trim();
+    }
+
+    public Long getCount() {
+        return doctorRepository.count();
+    }
 }

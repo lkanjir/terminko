@@ -6,7 +6,10 @@ export interface Doctor{
     createdAt:string,
     updatedAt:string,
     specialization:Specialization,
+    specializations:Specialization[],
     address:string
+    email?:string|null,
+    phoneNumber?:string|null,
     isActive:boolean,
     defaultAppointmentMinutes:number,
     timeZone:string
@@ -14,18 +17,20 @@ export interface Doctor{
 
 export interface CreateDoctorPayload{
     fullName:string,
-    specialization:Specialization,
+    specializationIds:number[],
     address:string,
-    isActive:boolean,
+    email?:string|null,
+    phoneNumber?:string|null,
     defaultAppointmentMinutes:number,
     timeZone:string
 }
 
 export interface UpdateDoctorPayload{
     fullName?:string,
-    specialization?:Specialization,
+    specializationIds?:number[],
     address?:string,
-    isActive?:boolean,
+    email?:string|null,
+    phoneNumber?:string|null,
     defaultAppointmentMinutes?:number,
     timeZone?:string
 }
