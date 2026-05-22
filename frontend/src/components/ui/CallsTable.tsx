@@ -3,7 +3,7 @@ import { EyeIcon } from "../icons";
 
 type CallsTableProps = {
   id: number;
-  number: string;
+  phoneNumber: string;
   timestamp: string;
   duration: number;
   details: string;
@@ -32,7 +32,7 @@ function formatTimestamp(timestamp: string) {
     return `Today, ${time}`;
   }
 
-  return date.toLocaleDateString("hr-HR");
+  return `${date.toLocaleDateString("hr-HR")}, ${time}`;
 }
 
 const CallsTable = ({ data }: { data: CallsTableProps[] }) => {
@@ -65,7 +65,7 @@ const CallsTable = ({ data }: { data: CallsTableProps[] }) => {
           <tbody>
             {paginatedData.map((call) => (
               <tr key={call.id} className="border-b border-gray-100 transition hover:bg-gray-50">
-                <td className="px-5 py-3 align-top text-sm font-semibold text-gray-900">{call.number}</td>
+                <td className="px-5 py-3 align-top text-sm font-semibold text-gray-900">{call.phoneNumber}</td>
                 <td className="px-5 py-3 align-top text-sm text-gray-700 break-words">{formatTimestamp(call.timestamp)}</td>
                 <td className="px-5 py-3 align-top text-sm text-gray-900 break-words">{getDurationFormat(call.duration)}</td>
                 <td className="px-5 py-3 align-top text-sm text-gray-900">{call.details}</td>
