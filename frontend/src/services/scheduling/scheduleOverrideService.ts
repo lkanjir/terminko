@@ -5,7 +5,7 @@ const overridePath = (doctorId: number, localDate: string) => `${overridesPath(d
 const overridesRangePath = (doctorId: number) => `/doctors/${doctorId}/schedule-overrides-range`;
 
 export const scheduleOverrideService = {
-    getAll(doctorId: number, from: string, to: string): Promise<ScheduleOverride[]> {
+    getAll(doctorId: number, from: string, to: string): Promise<{content:ScheduleOverride[]}> {
         return api.get(overridesPath(doctorId), { params: { from, to } }).then((r) => r.data);
     },
 

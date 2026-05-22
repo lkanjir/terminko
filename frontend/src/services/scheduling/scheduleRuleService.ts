@@ -8,7 +8,7 @@ const rulesPath = (doctorId: number) => `${doctorBasePath(doctorId)}/schedule-ru
 const rulePath = (doctorId: number, ruleId: number) => `${rulesPath(doctorId)}/${ruleId}`;
 
 export const scheduleRuleService = {
-    getRuleGroups(doctorId: number): Promise<DoctorScheduleRuleGroup[]> {
+    getRuleGroups(doctorId: number): Promise<{content:DoctorScheduleRuleGroup[]}> {
         return api.get(ruleGroupsPath(doctorId)).then((r) => r.data);
     },
 

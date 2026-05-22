@@ -4,7 +4,7 @@ import type { Specialization,CreateSpecializationPayload,UpdateSpecializationPay
 export const specializationsPath="/specializations";
 
 export const specializationService ={
-    getAll():Promise<Specialization[]>{
+    getAll():Promise<{content:Specialization[]}>{
         return api.get(specializationsPath).then((r)=>r.data);
     },
     getById(id:number):Promise<Specialization>{
