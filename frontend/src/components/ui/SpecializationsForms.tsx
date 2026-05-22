@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
 
+export type SpecializationFormData = {
+  name: string;
+  description: string;
+  totalDoctors: number;
+};
+
 type SpecializationFormProps = {
   mode: string;
   initialData?: any;
@@ -8,7 +14,7 @@ type SpecializationFormProps = {
 };
 
 export default function SpecializationForm({ mode, initialData, onSubmit, onCancel }: SpecializationFormProps) {
-  const [formData, setFormData] = useState({ name: "", description: "", totalDoctors: 0 });
+  const [formData, setFormData] = useState<SpecializationFormData>({ name: "", description: "", totalDoctors: 0 });
 
   useEffect(() => {
     if (initialData) {

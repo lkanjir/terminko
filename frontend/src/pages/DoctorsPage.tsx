@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { AddIcon, DoctorsIcon, MorePeopleIcon, SunshadeIcon } from "../components/icons";
-import BaseCard from "../components/ui/BaseCard";
 import Modal from "../components/ui/Modal";
-import DoctorsForm from "../components/ui/DoctorsForms";
+import DoctorsForm, { type DoctorsFormData } from "../components/ui/DoctorsForms";
 import DoctorsTable from "../components/ui/DoctorsTable";
 import DashboardPageHeader from "../components/ui/DashboardPageHeader";
+import type { DashboardCardItem } from "../components/ui/DashboardCardsSection";
+import DashboardCardsSection from "../components/ui/DashboardCardsSection";
 
 type Doctor = {
   id: number;
@@ -17,17 +18,7 @@ type Doctor = {
   timezone: string;
 };
 
-type DoctorFormData = {
-  fullName: string;
-  isActive: boolean;
-  specializations: string[];
-  address: string;
-  email: string;
-  phone: string;
-  timezone: string;
-};
-
-const cardData = [
+const cardData: DashboardCardItem[] = [
   { title: "Total Doctors", value: 123, icon: <MorePeopleIcon color="#1D4ED8" />, colorBg: "#F5FBFF" },
   { title: "Currently Available", value: 24, icon: <DoctorsIcon color="#22C55E" />, colorBg: "#F0FDF4" },
   { title: "Doctors on Leave", value: 22, icon: <SunshadeIcon color="#f54900" />, colorBg: "#ffedd4" },
@@ -90,7 +81,7 @@ const DoctorsPage = () => {
     setSelectedSpecialization(null);
   }
 
-  function handleCreate(formData: DoctorFormData) {
+  function handleCreate(formData: DoctorsFormData) {
     const newDoctor: Doctor = {
       id: doctors.length > 0 ? Math.max(...doctors.map((doctor) => doctor.id)) + 1 : 1,
       fullName: formData.fullName,
@@ -108,7 +99,7 @@ const DoctorsPage = () => {
     closeModal();
   }
 
-  function handleUpdate(formData: DoctorFormData) {
+  function handleUpdate(formData: DoctorsFormData) {
     if (!selectedSpecialization) {
       return;
     }
@@ -153,11 +144,7 @@ const DoctorsPage = () => {
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-        {cardData.map((card, index) => (
-          <BaseCard key={index} title={card.title} value={card.value} icon={card.icon} colorBg={card.colorBg} />
-        ))}
-      </div>
+      <DashboardCardsSection cards={cardData} />
 
       <DoctorsTable data={doctors} onEdit={openEditModal} onDelete={handleDelete} />
 

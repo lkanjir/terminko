@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { AddIcon, CheckmarkIcon, DoctorsIcon, SpecializationsIcon } from "../components/icons";
-import BaseCard from "../components/ui/BaseCard";
 import Modal from "../components/ui/Modal";
-import SpecializationForm from "../components/ui/SpecializationsForms";
+import SpecializationForm, { type SpecializationFormData } from "../components/ui/SpecializationsForms";
 import SpecializationsTable from "../components/ui/SpecializationsTable";
 import DashboardPageHeader from "../components/ui/DashboardPageHeader";
+import type { DashboardCardItem } from "../components/ui/DashboardCardsSection";
+import DashboardCardsSection from "../components/ui/DashboardCardsSection";
 
 type Specialization = {
   id: number;
@@ -13,13 +14,7 @@ type Specialization = {
   doctorsCount: number;
 };
 
-type SpecializationFormData = {
-  name: string;
-  description: string;
-  totalDoctors: number;
-};
-
-const cardData = [
+const cardData: DashboardCardItem[] = [
   { title: "Total Specializations", value: 24, icon: <SpecializationsIcon color="#787776" />, colorBg: "#f6f6f6ff" },
   { title: "Active Specializations", value: 22, icon: <CheckmarkIcon color="#22C55E" />, colorBg: "#F0FDF4" },
   { title: "Total Doctors", value: 123, icon: <DoctorsIcon color="#1D4ED8" />, colorBg: "#F5FBFF" },
@@ -161,11 +156,7 @@ const SpecializationsPage = () => {
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-        {cardData.map((card, index) => (
-          <BaseCard key={index} title={card.title} value={card.value} icon={card.icon} colorBg={card.colorBg} />
-        ))}
-      </div>
+      <DashboardCardsSection cards={cardData} />
 
       <SpecializationsTable data={specializations} onEdit={openEditModal} onDelete={handleDelete} />
 
