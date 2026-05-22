@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { ModifyIcon, TrashIcon } from "../icons";
+import type { Specialization } from "../../types/specialization";
 
-type SpecializationTableProps = {
+/*type SpecializationTableProps = {
   id: number;
   name: string;
   description: string;
   doctorsCount: number;
-};
+};*/
 
-const SpecializationsTable = ({ data, onEdit, onDelete }: { data: SpecializationTableProps[]; onEdit: (specialization: SpecializationTableProps) => void; onDelete: (id: number) => void }) => {
+const SpecializationsTable = ({ data, onEdit, onDelete }: { data: Specialization[]; onEdit: (specialization: Specialization) => void; onDelete: (id: number) => void }) => {
   const [currentPage, setCurrentPage] = useState(1);
 
   const itemsPerPage = 5;

@@ -4,13 +4,8 @@ import BaseCard from "../components/ui/BaseCard";
 import Modal from "../components/ui/Modal";
 import SpecializationForm from "../components/ui/SpecializationsForms";
 import SpecializationsTable from "../components/ui/SpecializationsTable";
-
-type Specialization = {
-  id: number;
-  name: string;
-  description: string;
-  doctorsCount: number;
-};
+import { useCreateSpecialization, useDeleteSpecialization, useSpecializations, useUpdateSpecialization } from "../hooks/useSpecializations";
+import type { Specialization } from "../types/specialization";
 
 type SpecializationFormData = {
   name: string;
@@ -24,59 +19,12 @@ const cardData = [
   { title: "Total Doctors", value: 123, icon: <DoctorsIcon color="#1D4ED8" />, colorBg: "#F5FBFF" },
 ];
 
-const initSpecializations = [
-  {
-    id: 1,
-    name: "Kardiologija",
-    description: "Specijalizacija za srčane bolesti...",
-    doctorsCount: 12,
-  },
-  {
-    id: 2,
-    name: "Dermatologija",
-    description: "Dijagnostika i liječenje bolesti kože...",
-    doctorsCount: 8,
-  },
-  {
-    id: 3,
-    name: "Neurologija",
-    description: "Liječenje poremećaja živčanog sustava...",
-    doctorsCount: 15,
-  },
-  {
-    id: 4,
-    name: "Pedijatrija",
-    description: "Zdravstvena njega novorođenčadi...",
-    doctorsCount: 20,
-  },
-  {
-    id: 5,
-    name: "Kardiologija",
-    description: "Specijalizacija za srčane bolesti...",
-    doctorsCount: 12,
-  },
-  {
-    id: 6,
-    name: "Dermatologija",
-    description: "Dijagnostika i liječenje bolesti kože...",
-    doctorsCount: 8,
-  },
-  {
-    id: 7,
-    name: "Neurologija",
-    description: "Liječenje poremećaja živčanog sustava...",
-    doctorsCount: 15,
-  },
-  {
-    id: 8,
-    name: "Pedijatrija",
-    description: "Zdravstvena njega novorođenčadi...",
-    doctorsCount: 20,
-  },
-];
-
 const SpecializationsPage = () => {
-  const [specializations, setSpecializations] = useState<Specialization[]>(initSpecializations);
+  const { data: specializations, isLoading, isError } = useSpecializations();
+  cardData[0].value=specializations?.content.length!;
+  const createMutation=useCreateSpecialization();
+  const updateMutation=useUpdateSpecialization();
+  const deleteMutation=useDeleteSpecialization();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState("create");
@@ -100,41 +48,20 @@ const SpecializationsPage = () => {
   }
 
   function handleCreate(formData: SpecializationFormData) {
-    const newSpecialization: Specialization = {
-      id: specializations.length > 0 ? Math.max(...specializations.map((specialization) => specialization.id)) + 1 : 1,
-      name: formData.name,
-      description: formData.description,
-      doctorsCount: formData.totalDoctors,
-    };
-
-    setSpecializations((prev) => [...prev, newSpecialization]);
-    console.log("Creating specialization with data:", newSpecialization);
-
-    closeModal();
+    createMutation.mutate(
+      {name:formData.name, description:formData.description},
+      {onSuccess:closeModal}
+    )
   }
 
   function handleUpdate(formData: SpecializationFormData) {
     if (!selectedSpecialization) {
       return;
     }
-
-    setSpecializations((prev) =>
-      prev.map((specialization) =>
-        specialization.id === selectedSpecialization.id
-          ? {
-              ...specialization,
-              name: formData.name,
-              description: formData.description,
-              doctorsCount: formData.totalDoctors,
-            }
-          : specialization,
-      ),
-    );
-    console.log("Updating specialization with data:", formData);
-
-    alert("Specialization updated successfully!");
-
-    closeModal();
+    updateMutation.mutate(
+      {id:selectedSpecialization.id,payload:{name:formData.name,description:formData.description}},
+      {onSuccess:closeModal}
+    )
   }
 
   function handleDelete(id: number) {
@@ -143,10 +70,11 @@ const SpecializationsPage = () => {
     if (!shouldDelete) {
       return;
     }
-
-    setSpecializations((prev) => prev.filter((specialization) => specialization.id !== id));
-    console.log("Deleting specialization with id:", id);
+    deleteMutation.mutate(id);
   }
+
+  if (isLoading) return <div>Učitavanje...</div>;
+  if (isError) return <div>Greška.</div>;
 
   return (
     <section className="grid gap-8 px-8 items-center">
@@ -166,7 +94,7 @@ const SpecializationsPage = () => {
         ))}
       </div>
 
-      <SpecializationsTable data={specializations} onEdit={openEditModal} onDelete={handleDelete} />
+      <SpecializationsTable data={specializations?.content ?? []} onEdit={openEditModal} onDelete={handleDelete} />
 
       <Modal isOpen={isModalOpen} onClose={closeModal} title={modalMode === "create" ? "Add Specialization" : "Edit Specialization"}>
         <SpecializationForm mode={modalMode} initialData={selectedSpecialization} onSubmit={modalMode === "create" ? handleCreate : handleUpdate} onCancel={closeModal} />
