@@ -1,6 +1,7 @@
 import { CallInIcon, MorePeopleIcon, SpecializationsIcon, TimeDecreseIcon } from "../components/icons";
-import BaseCard from "../components/ui/BaseCard";
 import CallsTable from "../components/ui/CallsTable";
+import type { DashboardCardItem } from "../components/ui/DashboardCardsSection";
+import DashboardCardsSection from "../components/ui/DashboardCardsSection";
 import DashboardPageHeader from "../components/ui/DashboardPageHeader";
 
 type Call = {
@@ -11,7 +12,7 @@ type Call = {
   details: string;
 };
 
-const cardData = [
+const cardData: DashboardCardItem[] = [
   { title: "Total Doctors", value: 24, icon: <MorePeopleIcon color="#1D4ED8" />, colorBg: "#F5FBFF" },
   { title: "Specializations", value: 12, icon: <SpecializationsIcon color="#22C55E" />, colorBg: "#F0FDF4" },
   { title: "Total calls", value: "3124", icon: <CallInIcon color="#9128e1" />, colorBg: "#e7dfed" },
@@ -35,11 +36,7 @@ const HomePage = () => {
     <section className="grid gap-8 px-8 items-center">
       <DashboardPageHeader title="Admin Dashboard" />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {cardData.map((card, index) => (
-          <BaseCard key={index} title={card.title} value={card.value} icon={card.icon} colorBg={card.colorBg} />
-        ))}
-      </div>
+      <DashboardCardsSection cards={cardData} />
 
       <CallsTable data={initCalls} />
     </section>

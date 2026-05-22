@@ -8,7 +8,7 @@ type DoctorsFormProps = {
   onCancel: () => void;
 };
 
-type DoctorsFormState = {
+export type DoctorsFormData = {
   fullName: string;
   isActive: boolean;
   specializations: string[];
@@ -22,7 +22,7 @@ const allSpecializations = ["Cardiology", "Internal Medicine", "Pediatrics", "Al
 const allTimezones = ["CET", "UTC", "EST", "PST", "MST", "GMT", "EET", "IST", "JST", "AEST"];
 
 export default function DoctorsForm({ mode, initialData, onSubmit, onCancel }: DoctorsFormProps) {
-  const [formData, setFormData] = useState<DoctorsFormState>({ fullName: "", isActive: true, specializations: [], address: "", email: "", phone: "", timezone: "" });
+  const [formData, setFormData] = useState<DoctorsFormData>({ fullName: "", isActive: true, specializations: [], address: "", email: "", phone: "", timezone: "" });
   const [selectedSpecialization, setSelectedSpecialization] = useState(allSpecializations[0]);
   const availableSpecializations = allSpecializations.filter((spec) => !formData.specializations.includes(spec));
 
