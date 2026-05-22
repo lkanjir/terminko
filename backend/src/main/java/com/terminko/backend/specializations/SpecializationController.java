@@ -24,7 +24,7 @@ public class SpecializationController {
     }
 
     @GetMapping(ApiEndpoints.Specializations.GET_ALL)
-    PageResponse<SpecializationResponse> getAll(@PageableDefault(sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable){
+    PageResponse<SpecializationResponse> getAll(@PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable){
         return specializationService.getAllSpecializations(pageable);
     }
 
@@ -52,6 +52,11 @@ public class SpecializationController {
     ResponseEntity<Void> delete(@Valid @NotNull @Positive @PathVariable Long id) {
         specializationService.deleteSpecialization(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping(ApiEndpoints.Specializations.GET_COUNT)
+    Long count(){
+        return specializationService.getCount();
     }
 
 }

@@ -1,5 +1,6 @@
 package com.terminko.backend.calls.entity;
 
+import com.terminko.backend.shared.exception.BusinessValidationException;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -57,6 +58,23 @@ public class Call {
     public Call(String elevenLabsConversationId, String callerPhone) {
         this.elevenLabsConversationId = elevenLabsConversationId;
         this.callerPhone = callerPhone;
-        this.status = CallStatus.CREATED;
+        this.status = CallStatus.IN_PROGRESS;
+        this.startedAt = OffsetDateTime.now();
+    }
+
+    public void complete(
+            OffsetDateTime endedAt,
+            int durationSeconds,
+            String summary,
+            String outcome
+    ){
+        if(startedAt.isAfter(endedAt))
+            throw new BusinessValidationException("Call cannot start after it ended");
+
+        this.status = CallStatus.COMPLETED;
+        this.endedAt = endedAt;
+        this.durationSeconds = durationSeconds;
+        this.summary = summary;
+        this.outcome = outcome;
     }
 }

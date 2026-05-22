@@ -7,7 +7,6 @@ import com.terminko.backend.shared.exception.ResourceNotFoundException;
 import com.terminko.backend.specializations.Specialization;
 import com.terminko.backend.specializations.SpecializationRepository;
 import com.terminko.backend.specializations.SpecializationResponse;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 
@@ -164,4 +163,7 @@ public class DoctorService {
         return value.trim();
     }
 
+    public Long getCount() {
+        return doctorRepository.count();
+    }
 }
