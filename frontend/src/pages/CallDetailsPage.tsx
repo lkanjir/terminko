@@ -58,7 +58,7 @@ const CallDetailsPage = () => {
   const callOverview = {
     contactName: "Anonimni",
     phoneNumber: "+385 123 456 7890",
-    dateTime: formatDateTime(Date.now().toString()),
+    dateTime: formatDateTime(call.startedAt || call.createdAt),
     duration: formatDuration(126),
     assignedDoctor: "Dr. Jane Doe",
     specialization: "Cardiology",

@@ -1,17 +1,23 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { appointmentPath,appointmentService } from "../../services/scheduling/appointmentService";
-import type { UpdateAppointmentPayload } from "../../types/scheduling/appointment";
+import type { AppointmentStatus,UpdateAppointmentStatusPayload } from "../../types/scheduling/appointment";
 
-export function useAppointments(){
+export function useAppointments(params: { doctorId?: number; from: string | null; to: string | null; status?: AppointmentStatus; enabled?: boolean }){
     return useQuery({
-        queryKey:[appointmentPath],
-        queryFn:appointmentService.getAll
+        queryKey:[appointmentPath, params],
+        queryFn:()=>appointmentService.getAll({
+            doctorId: params.doctorId,
+            from: params.from!,
+            to: params.to!,
+            status: params.status,
+        }),
+        enabled: params.enabled !== false && params.from != null && params.to != null
     });
 }
 
 export function useAppointment(id:number){
     return useQuery({
-        queryKey:[appointmentPath],
+        queryKey:[appointmentPath,id],
         queryFn:()=>appointmentService.getById(id)
     });
 }
@@ -24,18 +30,10 @@ export function useCreateAppointment(){
     });
 }
 
-export function useUpdateAppointment(){
+export function useUpdateAppointmentStatus(){
     const queryClient=useQueryClient();
     return useMutation({
-        mutationFn:({id,payload}:{id:number,payload:UpdateAppointmentPayload})=>appointmentService.update(id,payload),
-        onSuccess:()=>queryClient.invalidateQueries({queryKey:[appointmentPath]})
-    });
-}
-
-export function useDeleteAppointment(){
-    const queryClient=useQueryClient();
-    return useMutation({
-        mutationFn:appointmentService.delete,
+        mutationFn:({id,payload}:{id:number,payload:UpdateAppointmentStatusPayload})=>appointmentService.updateStatus(id,payload),
         onSuccess:()=>queryClient.invalidateQueries({queryKey:[appointmentPath]})
     });
 }

@@ -1,25 +1,38 @@
-import type { Doctor } from "../doctor";
 export type AppointmentStatus="PENDING"|"CONFIRMED"|"CANCELLED"|"COMPLETED"|"NO_SHOW";
 export type AppointmentSource="ADMIN"|"AI_CALL"|"API";
 
 export interface Appointment{
     id:number,
-    doctor:Doctor,
+    doctorId:number,
+    doctorName:string,
+    callId:number|null,
+    patientName:string|null,
+    patientPhone:string|null,
+    reason:string|null,
+    source:AppointmentSource,
     status:AppointmentStatus,
     startsAt:string,
-    endsAt:string
+    endsAt:string,
+    localDate:string,
+    idempotencyKey:string|null,
+    cancelledAt:string|null,
+    createdAt:string,
+    updatedAt:string
 }
 
 export interface CreateAppointmentPayload{
-    doctor:Doctor,
-    status:AppointmentStatus,
+    doctorId:number,
     startsAt:string,
-    endsAt:string
+    durationMinutes?:number,
+    patientName?:string,
+    patientPhone?:string,
+    reason?:string,
+    callId?:number,
+    source?:AppointmentSource,
+    status?:AppointmentStatus,
+    idempotencyKey?:string
 }
 
-export interface UpdateAppointmentPayload{
-    doctor?:Doctor,
-    status?:AppointmentStatus,
-    startsAt?:string,
-    endsAt?:string
+export interface UpdateAppointmentStatusPayload{
+    status:AppointmentStatus
 }

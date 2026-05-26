@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CloseIcon } from "../icons";
 
 type DoctorsFormProps = {
   mode: string;
-  initialData?: any;
-  onSubmit: (data: any) => void;
+  initialData?: Partial<DoctorsFormData> | null;
+  onSubmit: (data: DoctorsFormData) => void;
   onCancel: () => void;
 };
 
@@ -21,37 +21,23 @@ export type DoctorsFormData = {
 const allSpecializations = ["Cardiology", "Internal Medicine", "Pediatrics", "Allergy", "Dermatology", "Neurology", "Orthopedics", "Psychiatry", "Radiology", "Surgery"];
 const allTimezones = ["CET", "UTC", "EST", "PST", "MST", "GMT", "EET", "IST", "JST", "AEST"];
 
+function initialFormData(initialData?: Partial<DoctorsFormData> | null): DoctorsFormData {
+  return {
+    fullName: initialData?.fullName || "",
+    isActive: initialData?.isActive ?? true,
+    specializations: initialData?.specializations || [],
+    address: initialData?.address || "",
+    email: initialData?.email || "",
+    phone: initialData?.phone || "",
+    timezone: initialData?.timezone || "CET",
+  };
+}
+
 export default function DoctorsForm({ mode, initialData, onSubmit, onCancel }: DoctorsFormProps) {
-  const [formData, setFormData] = useState<DoctorsFormData>({ fullName: "", isActive: true, specializations: [], address: "", email: "", phone: "", timezone: "" });
+  const [formData, setFormData] = useState<DoctorsFormData>(() => initialFormData(initialData));
   const [selectedSpecialization, setSelectedSpecialization] = useState(allSpecializations[0]);
   const availableSpecializations = allSpecializations.filter((spec) => !formData.specializations.includes(spec));
-
-  useEffect(() => {
-    if (initialData) {
-      setFormData({
-        fullName: initialData.fullName || "",
-        isActive: initialData.isActive ?? true,
-        specializations: initialData.specializations || [],
-        address: initialData.address || "",
-        email: initialData.email || "",
-        phone: initialData.phone || "",
-        timezone: initialData.timezone || "CET",
-      });
-    } else {
-      setFormData({ fullName: "", isActive: true, specializations: [], address: "", email: "", phone: "", timezone: "" });
-    }
-  }, [initialData]);
-
-  useEffect(() => {
-    if (availableSpecializations.length === 0) {
-      setSelectedSpecialization("");
-      return;
-    }
-
-    if (!availableSpecializations.includes(selectedSpecialization)) {
-      setSelectedSpecialization(availableSpecializations[0]);
-    }
-  }, [availableSpecializations, selectedSpecialization]);
+  const selectedSpecializationOption = availableSpecializations.includes(selectedSpecialization) ? selectedSpecialization : availableSpecializations[0] ?? "";
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const { name, value } = e.target;
@@ -75,17 +61,17 @@ export default function DoctorsForm({ mode, initialData, onSubmit, onCancel }: D
   }
 
   function handleAddSpecialization() {
-    if (!selectedSpecialization) {
+    if (!selectedSpecializationOption) {
       return;
     }
 
-    if (formData.specializations.includes(selectedSpecialization)) {
+    if (formData.specializations.includes(selectedSpecializationOption)) {
       return;
     }
 
     setFormData((prev) => ({
       ...prev,
-      specializations: [...prev.specializations, selectedSpecialization],
+      specializations: [...prev.specializations, selectedSpecializationOption],
     }));
   }
 
@@ -171,7 +157,7 @@ export default function DoctorsForm({ mode, initialData, onSubmit, onCancel }: D
             <select
               name="specializationSelect"
               id="specializationSelect"
-              value={selectedSpecialization}
+              value={selectedSpecializationOption}
               onChange={handleSelectChange}
               className=" select-element"
               disabled={availableSpecializations.length === 0}

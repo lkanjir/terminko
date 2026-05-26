@@ -1,7 +1,8 @@
 import { NavLink } from "react-router-dom";
-import { DashboardIcon, SpecializationsIcon, DoctorsIcon, SettingsIcon, UserIcon, CloseIcon } from "../icons";
+import { DashboardIcon, SpecializationsIcon, DoctorsIcon, SettingsIcon, UserIcon, CloseIcon, CalendarIcon } from "../icons";
 import SidebarLink from "./SidebarLink";
 import img from "../../assets/images/logo.png";
+import { useAuth } from "../../auth/useAuth";
 
 const sidebarLink = [
   {
@@ -20,6 +21,11 @@ const sidebarLink = [
     icon: DoctorsIcon,
   },
   {
+    to: "/calendar",
+    label: "Calendar",
+    icon: CalendarIcon,
+  },
+  {
     to: "/settings",
     label: "Settings",
     icon: SettingsIcon,
@@ -32,6 +38,8 @@ type NavbarProps = {
 };
 
 function Navbar({ isSidebarOpen, onClose }: NavbarProps) {
+  const auth = useAuth();
+
   return (
     <aside
       className={[
@@ -57,12 +65,20 @@ function Navbar({ isSidebarOpen, onClose }: NavbarProps) {
           ))}
         </div>
 
-        <NavLink to="/user" className="mb-5 ml-5 grid grid-cols-[auto_1fr] items-center gap-2">
-          <div className="clr-neutral-200 grid place-items-center rounded-full p-2">
-            <UserIcon size={32} />
-          </div>
-          <span>username</span>
-        </NavLink>
+        <div className="mb-5 ml-5 mr-5 grid gap-3">
+          <NavLink to="/user" className="grid grid-cols-[auto_1fr] items-center gap-2">
+            <div className="clr-neutral-200 grid place-items-center rounded-full p-2">
+              <UserIcon size={32} />
+            </div>
+            <span className="truncate">{auth.userName ?? "user"}</span>
+          </NavLink>
+
+          {auth.isConfigured && (
+            <button type="button" onClick={() => void auth.logout()} className="rounded border border-slate-200 px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100">
+              Sign out
+            </button>
+          )}
+        </div>
       </div>
     </aside>
   );

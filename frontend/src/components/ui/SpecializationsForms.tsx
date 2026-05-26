@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 export type SpecializationFormData = {
   name: string;
@@ -8,25 +8,21 @@ export type SpecializationFormData = {
 
 type SpecializationFormProps = {
   mode: string;
-  initialData?: any;
-  onSubmit: (data: any) => void;
+  initialData?: (Partial<SpecializationFormData> & { doctorsCount?: number }) | null;
+  onSubmit: (data: SpecializationFormData) => void;
   onCancel: () => void;
 };
 
-export default function SpecializationForm({ mode, initialData, onSubmit, onCancel }: SpecializationFormProps) {
-  const [formData, setFormData] = useState<SpecializationFormData>({ name: "", description: "", totalDoctors: 0 });
+function initialFormData(initialData?: (Partial<SpecializationFormData> & { doctorsCount?: number }) | null): SpecializationFormData {
+  return {
+    name: initialData?.name || "",
+    description: initialData?.description || "",
+    totalDoctors: initialData?.totalDoctors ?? initialData?.doctorsCount ?? 0,
+  };
+}
 
-  useEffect(() => {
-    if (initialData) {
-      setFormData({
-        name: initialData.name || "",
-        description: initialData.description || "",
-        totalDoctors: initialData.totalDoctors ?? initialData.doctorsCount ?? 0,
-      });
-    } else {
-      setFormData({ name: "", description: "", totalDoctors: 0 });
-    }
-  }, [initialData]);
+export default function SpecializationForm({ mode, initialData, onSubmit, onCancel }: SpecializationFormProps) {
+  const [formData, setFormData] = useState<SpecializationFormData>(() => initialFormData(initialData));
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const { name, value } = e.target;

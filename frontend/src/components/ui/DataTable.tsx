@@ -1,4 +1,4 @@
-import { useEffect, useState, type Key, type ReactNode } from "react";
+import { useState, type Key, type ReactNode } from "react";
 
 export type DataTableColumn<T> = {
   id: string;
@@ -26,16 +26,11 @@ function getNavigationButtonClassName(disabled: boolean) {
 }
 
 export default function DataTable<T>({ data, columns, getRowKey, itemsPerPage = 5, tableMinWidthClassName = "min-w-[800px]", emptyRowHeightClassName = "h-[18px]" }: DataTableProps<T>) {
-  const [currentPage, setCurrentPage] = useState(1);
+  const [requestedPage, setRequestedPage] = useState(1);
 
   const totalPages = Math.max(1, Math.ceil(data.length / itemsPerPage));
+  const currentPage = Math.min(requestedPage, totalPages);
   const pageNumbers = Array.from({ length: totalPages }, (_, index) => index + 1);
-
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [currentPage, totalPages]);
 
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
@@ -91,7 +86,7 @@ export default function DataTable<T>({ data, columns, getRowKey, itemsPerPage = 
                   </p>
 
                   <div className="flex justify-end gap-2 text-sm">
-                    <button type="button" className={getNavigationButtonClassName(currentPage === 1)} onClick={() => setCurrentPage(Math.max(currentPage - 1, 1))} disabled={currentPage === 1}>
+                    <button type="button" className={getNavigationButtonClassName(currentPage === 1)} onClick={() => setRequestedPage(Math.max(currentPage - 1, 1))} disabled={currentPage === 1}>
                       Previous
                     </button>
 
@@ -99,7 +94,7 @@ export default function DataTable<T>({ data, columns, getRowKey, itemsPerPage = 
                       <button
                         key={page}
                         type="button"
-                        onClick={() => setCurrentPage(page)}
+                        onClick={() => setRequestedPage(page)}
                         className={[
                           "cursor-pointer rounded border px-3 py-1 transition",
                           currentPage === page ? "border-gray-800 bg-gray-800 text-white" : "border-gray-200 text-gray-700 hover:bg-gray-100",
@@ -112,7 +107,7 @@ export default function DataTable<T>({ data, columns, getRowKey, itemsPerPage = 
                     <button
                       type="button"
                       className={getNavigationButtonClassName(currentPage === totalPages)}
-                      onClick={() => setCurrentPage(Math.min(currentPage + 1, totalPages))}
+                      onClick={() => setRequestedPage(Math.min(currentPage + 1, totalPages))}
                       disabled={currentPage === totalPages}
                     >
                       Next

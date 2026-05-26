@@ -1,10 +1,15 @@
 import type { Call,CreateCallPayload } from "../../types/calls/call";
+import type { PageResponse } from "../../types/pageResponse";
 import api from "../api";
 export const callPath="/calls";
 
+function listFromResponse(data: PageResponse<Call> | Call[]) {
+    return Array.isArray(data) ? data : data.content ?? [];
+}
+
 export const callService={
     getAll():Promise<Call[]>{
-        return api.get(callPath).then((r)=>r.data);
+        return api.get<PageResponse<Call> | Call[]>(callPath).then((r)=>listFromResponse(r.data));
     },
     getById(id:number):Promise<Call>{
         return api.get(`${callPath}/${id}`).then((r)=>r.data);

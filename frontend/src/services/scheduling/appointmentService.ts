@@ -1,10 +1,10 @@
-import type { Appointment,CreateAppointmentPayload,UpdateAppointmentPayload } from "../../types/scheduling/appointment";
+import type { Appointment,AppointmentStatus,CreateAppointmentPayload,UpdateAppointmentStatusPayload } from "../../types/scheduling/appointment";
 import api from "../api";
 
 export const appointmentPath="/appointments";
 export const appointmentService = {
-    getAll():Promise<Appointment[]>{
-        return api.get(appointmentPath).then((r)=>r.data);
+    getAll(params: { doctorId?: number; from: string; to: string; status?: AppointmentStatus }):Promise<Appointment[]>{
+        return api.get(appointmentPath, { params }).then((r)=>r.data);
     },
     getById(id:number):Promise<Appointment>{
         return api.get(`${appointmentPath}/${id}`).then((r)=>r.data);
@@ -12,10 +12,7 @@ export const appointmentService = {
     create(payload:CreateAppointmentPayload):Promise<Appointment>{
         return api.post(appointmentPath,payload).then((r)=>r.data);
     },
-    update(id:number,payload:UpdateAppointmentPayload):Promise<Appointment>{
-        return api.put(`${appointmentPath}/${id}`,payload).then((r)=>r.data);
-    },
-    delete(id:number):Promise<void>{
-        return api.delete(`${appointmentPath}/${id}`).then((r)=>r.data);
+    updateStatus(id:number,payload:UpdateAppointmentStatusPayload):Promise<Appointment>{
+        return api.patch(`${appointmentPath}/${id}/status`,payload).then((r)=>r.data);
     }
 }
