@@ -6,130 +6,68 @@ import DashboardPageHeader from "../components/ui/DashboardPageHeader";
 import type { DashboardCardItem } from "../components/ui/DashboardCardsSection";
 import DashboardCardsSection from "../components/ui/DashboardCardsSection";
 import DataTable, { type DataTableColumn } from "../components/ui/DataTable";
-
-type Doctor = {
-  id: number;
-  fullName: string;
-  isActive: boolean;
-  specializations: string[];
-  address: string;
-  email: string;
-  phone: string;
-  timezone: string;
-};
-
-const cardData: DashboardCardItem[] = [
-  { title: "Total Doctors", value: 123, icon: <MorePeopleIcon color="#1D4ED8" />, colorBg: "#F5FBFF" },
-  { title: "Currently Available", value: 24, icon: <DoctorsIcon color="#22C55E" />, colorBg: "#F0FDF4" },
-  { title: "Doctors on Leave", value: 22, icon: <SunshadeIcon color="#f54900" />, colorBg: "#ffedd4" },
-];
-
-const initDoctors: Doctor[] = [
-  {
-    id: 1,
-    fullName: "Dr. John Doe",
-    isActive: true,
-    specializations: ["Cardiology", "Internal Medicine"],
-    address: "123 Main St, City",
-    email: "john.doe@example.com",
-    phone: "+123456789",
-    timezone: "CET",
-  },
-  {
-    id: 2,
-    fullName: "Dr. Jane Smith",
-    isActive: true,
-    specializations: ["Pediatrics", "Allergy"],
-    address: "456 Oak Ave, City",
-    email: "jane.smith@example.com",
-    phone: "+123456789",
-    timezone: "CET",
-  },
-  {
-    id: 3,
-    fullName: "Dr. Pero Peric",
-    isActive: false,
-    specializations: ["Internal Medicine", "Allergy"],
-    address: "456 Varaždinska, City",
-    email: "pero.peric@example.com",
-    phone: "+123456789",
-    timezone: "CET",
-  },
-];
+import { useCreateDoctor, useDeleteDoctor, useDoctors, useUpdateDoctor } from "../hooks/useDoctors";
+import { useSpecializations } from "../hooks/useSpecializations";
+import type { Doctor } from "../types/doctor";
 
 const DoctorsPage = () => {
-  const [doctors, setDoctors] = useState<Doctor[]>(initDoctors);
+  const doctorsQuery = useDoctors();
+  const specializationsQuery = useSpecializations();
+  const createDoctor = useCreateDoctor();
+  const updateDoctor = useUpdateDoctor();
+  const deleteDoctor = useDeleteDoctor();
 
+  const doctors = doctorsQuery.data ?? [];
+  const specializations = specializationsQuery.data ?? [];
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [modalMode, setModalMode] = useState("create");
-  const [selectedSpecialization, setSelectedSpecialization] = useState<Doctor | null>(null);
+  const [modalMode, setModalMode] = useState<"create" | "edit">("create");
+  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
+
+  const cardData: DashboardCardItem[] = [
+    { title: "Total Doctors", value: doctors.length, icon: <MorePeopleIcon color="#1D4ED8" />, colorBg: "#F5FBFF" },
+    { title: "Active Doctors", value: doctors.filter((doctor) => doctor.isActive).length, icon: <DoctorsIcon color="#22C55E" />, colorBg: "#F0FDF4" },
+    { title: "Inactive Doctors", value: doctors.filter((doctor) => !doctor.isActive).length, icon: <SunshadeIcon color="#f54900" />, colorBg: "#ffedd4" },
+  ];
 
   function openCreateModal() {
     setModalMode("create");
-    setSelectedSpecialization(null);
+    setSelectedDoctor(null);
     setIsModalOpen(true);
   }
 
   function openEditModal(doctor: Doctor) {
     setModalMode("edit");
-    setSelectedSpecialization(doctor);
+    setSelectedDoctor(doctor);
     setIsModalOpen(true);
   }
 
   function closeModal() {
     setIsModalOpen(false);
-    setSelectedSpecialization(null);
+    setSelectedDoctor(null);
   }
 
-  function handleCreate(formData: DoctorsFormData) {
-    const newDoctor: Doctor = {
-      id: doctors.length > 0 ? Math.max(...doctors.map((doctor) => doctor.id)) + 1 : 1,
-      fullName: formData.fullName,
-      isActive: formData.isActive,
-      specializations: formData.specializations,
-      address: formData.address,
-      email: formData.email,
-      phone: formData.phone,
-      timezone: formData.timezone,
-    };
-
-    setDoctors((prev) => [...prev, newDoctor]);
-    console.log("Creating doctor with data:", newDoctor);
-
+  async function handleCreate(formData: DoctorsFormData) {
+    await createDoctor.mutateAsync(formData);
     closeModal();
   }
 
-  function handleUpdate(formData: DoctorsFormData) {
-    if (!selectedSpecialization) {
+  async function handleUpdate(formData: DoctorsFormData) {
+    if (!selectedDoctor) {
       return;
     }
 
-    setDoctors((prev) =>
-      prev.map((doctor) =>
-        doctor.id === selectedSpecialization.id
-          ? {
-              ...doctor,
-              ...formData,
-            }
-          : doctor,
-      ),
-    );
-    console.log("Updating doctor with data:", formData);
-
-    alert("Doctor updated successfully!");
-
+    await updateDoctor.mutateAsync({ id: selectedDoctor.id, payload: formData });
     closeModal();
   }
 
-  function handleDelete(id: number) {
-    const shouldDelete = window.confirm("Are you sure you want to delete this specialization?");
+  async function handleDelete(id: number) {
+    const shouldDelete = window.confirm("Delete this doctor?");
 
     if (!shouldDelete) {
       return;
     }
 
-    setDoctors((prev) => prev.filter((doctor) => doctor.id !== id));
-    console.log("Deleting specialization with id:", id);
+    await deleteDoctor.mutateAsync(id);
   }
 
   const doctorColumns: DataTableColumn<Doctor>[] = [
@@ -158,22 +96,33 @@ const DoctorsPage = () => {
       widthClassName: "w-[16%]",
       render: (doctor) => (
         <div className="grid items-center break-words">
-          <span>{doctor.phone}</span>
-          <span className="text-xs text-gray-500">{doctor.email}</span>
+          <span>{doctor.phoneNumber || "No phone"}</span>
+          <span className="text-xs text-gray-500">{doctor.email || "No email"}</span>
         </div>
       ),
     },
     {
       id: "specializations",
       header: "Specializations",
-      widthClassName: "w-[42%]",
+      widthClassName: "w-[32%]",
       render: (doctor) => (
         <div className="flex flex-wrap gap-2">
-          {doctor.specializations.map((specialization, index) => (
-            <span key={`${doctor.id}-${specialization}-${index}`} className="basic-label inline-flex whitespace-nowrap">
-              {specialization}
+          {doctor.specializations.map((specialization) => (
+            <span key={specialization.id} className="basic-label inline-flex whitespace-nowrap">
+              {specialization.name}
             </span>
           ))}
+        </div>
+      ),
+    },
+    {
+      id: "defaults",
+      header: "Defaults",
+      widthClassName: "w-[10%]",
+      render: (doctor) => (
+        <div className="grid gap-1 text-xs text-slate-600">
+          <span>{doctor.defaultAppointmentMinutes} min</span>
+          <span>{doctor.timeZone}</span>
         </div>
       ),
     },
@@ -186,7 +135,7 @@ const DoctorsPage = () => {
           <button type="button" className="cursor-pointer rounded p-1 transition hover:bg-blue-200" onClick={() => openEditModal(doctor)}>
             <ModifyIcon />
           </button>
-          <button type="button" className="cursor-pointer rounded p-1 transition hover:bg-red-200" onClick={() => handleDelete(doctor.id)}>
+          <button type="button" className="cursor-pointer rounded p-1 transition hover:bg-red-200" onClick={() => void handleDelete(doctor.id)}>
             <TrashIcon />
           </button>
         </div>
@@ -201,17 +150,20 @@ const DoctorsPage = () => {
         description="Manage doctors available in the system. Add new doctors, update their information, and assign them to medical specialties."
         action={
           <button className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded flex items-center gap-2 cursor-pointer sm:w-auto whitespace-nowrap" onClick={openCreateModal}>
-            <AddIcon color="#ffffff" /> Add Doctors
+            <AddIcon color="#ffffff" /> Add Doctor
           </button>
         }
       />
 
       <DashboardCardsSection cards={cardData} />
 
-      <DataTable data={doctors} columns={doctorColumns} getRowKey={(doctor) => doctor.id} tableMinWidthClassName="min-w-[980px]" />
+      {doctorsQuery.isLoading ? <p className="text-sm text-slate-600">Loading doctors...</p> : null}
+      {doctorsQuery.isError ? <p className="text-sm text-red-700">Could not load doctors.</p> : null}
+
+      <DataTable data={doctors} columns={doctorColumns} getRowKey={(doctor) => doctor.id} tableMinWidthClassName="min-w-[1120px]" />
 
       <Modal isOpen={isModalOpen} onClose={closeModal} title={modalMode === "create" ? "Add Doctor" : "Edit Doctor"}>
-        <DoctorsForm mode={modalMode} initialData={selectedSpecialization} onSubmit={modalMode === "create" ? handleCreate : handleUpdate} onCancel={closeModal} />
+        <DoctorsForm mode={modalMode} initialData={selectedDoctor} specializationOptions={specializations} onSubmit={modalMode === "create" ? (data) => void handleCreate(data) : (data) => void handleUpdate(data)} onCancel={closeModal} />
       </Modal>
     </section>
   );
