@@ -2,13 +2,14 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { scheduleRuleService } from "../../services/scheduling/scheduleRuleService";
 import type { CreateDoctorScheduleRulePayload, UpdateDoctorScheduleRulePayload } from "../../types/scheduling/doctorScheduleRule";
 import type { CreateDoctorScheduleRuleGroupPayload } from "../../types/scheduling/doctorScheduleRuleGroup";
-const ruleGroupsKey = (doctorId: number) => ["doctors", doctorId, "schedule-rule-groups"];
-const rulesKey = (doctorId: number) => ["doctors", doctorId, "schedule-rules"];
+const ruleGroupsKey = (doctorId: number | null) => ["doctors", doctorId, "schedule-rule-groups"];
+const rulesKey = (doctorId: number | null) => ["doctors", doctorId, "schedule-rules"];
 
-export function useRuleGroups(doctorId: number) {
+export function useRuleGroups(doctorId: number | null) {
     return useQuery({
         queryKey: ruleGroupsKey(doctorId),
-        queryFn: () => scheduleRuleService.getRuleGroups(doctorId),
+        queryFn: () => scheduleRuleService.getRuleGroups(doctorId!),
+        enabled: doctorId != null,
     });
 }
 
@@ -21,10 +22,11 @@ export function useCreateRuleGroup(doctorId: number) {
     });
 }
 
-export function useRules(doctorId: number) {
+export function useRules(doctorId: number | null) {
     return useQuery({
         queryKey: rulesKey(doctorId),
-        queryFn: () => scheduleRuleService.getRules(doctorId),
+        queryFn: () => scheduleRuleService.getRules(doctorId!),
+        enabled: doctorId != null,
     });
 }
 

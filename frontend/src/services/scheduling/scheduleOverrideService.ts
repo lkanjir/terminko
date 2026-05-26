@@ -1,5 +1,5 @@
 import api from "../api";
-import type { ScheduleOverride,CreateScheduleOverridePayload,UpdateScheduleOverridePayload } from "../../types/scheduling/scheduleOverride";
+import type { ScheduleOverride,ScheduleOverrideRangePayload,UpdateScheduleOverridePayload } from "../../types/scheduling/scheduleOverride";
 const overridesPath = (doctorId: number) => `/doctors/${doctorId}/schedule-overrides`;
 const overridePath = (doctorId: number, localDate: string) => `${overridesPath(doctorId)}/${localDate}`;
 const overridesRangePath = (doctorId: number) => `/doctors/${doctorId}/schedule-overrides-range`;
@@ -13,7 +13,7 @@ export const scheduleOverrideService = {
         return api.put(overridePath(doctorId, localDate), payload).then((r) => r.data);
     },
 
-    updateRange(doctorId: number, payload: CreateScheduleOverridePayload[]): Promise<ScheduleOverride[]> {
+    updateRange(doctorId: number, payload: ScheduleOverrideRangePayload): Promise<ScheduleOverride[]> {
         return api.put(overridesRangePath(doctorId), payload).then((r) => r.data);
     },
 

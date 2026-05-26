@@ -1,48 +1,35 @@
-import type { Doctor } from "../doctor";
-import type { DoctorScheduleRuleGroup } from "./doctorScheduleRuleGroup";
-import type { DoctorScheduleRuleDate } from "./doctorScheduleRuleDate";
-
 export type ScheduleRecurrenceType = "RRULE"|"DATES";
 
 export interface DoctorScheduleRule{
     id:number,
-    doctor:Doctor,
-    group:DoctorScheduleRuleGroup,
+    doctorId:number,
+    groupId:number|null,
     name:string,
     recurrenceType:ScheduleRecurrenceType,
-    dtStartDate:string,
-    untilDate:string,
-    rrule:string,
+    dtstartDate:string,
+    untilDate:string|null,
+    rrule:string|null,
     startTime:string,
     endTime:string,
     endsNextDay:boolean,
     active:boolean,
     createdAt:string,
     updatedAt:string,
-    dates:DoctorScheduleRuleDate[]
+    dates:string[]
 }
 
-export interface CreateDoctorScheduleRulePayload{
+export interface DoctorScheduleRulePayload{
     name: string;
-    groupId?: number;
+    groupId?: number|null;
     recurrenceType: ScheduleRecurrenceType;
     dtstartDate: string;
-    untilDate?: string;
-    rrule?: string;
+    untilDate?: string|null;
+    rrule?: string|null;
     dates?: string[];
     startTime: string;
     endTime: string;
     endsNextDay?: boolean;
 }
-export interface UpdateDoctorScheduleRulePayload{
-    name?: string;
-    groupId?: number;
-    recurrenceType?: ScheduleRecurrenceType;
-    dtstartDate?: string;
-    untilDate?: string;
-    rrule?: string;
-    dates?: string[];
-    startTime?: string;
-    endTime?: string;
-    endsNextDay?: boolean;
-}
+
+export type CreateDoctorScheduleRulePayload = DoctorScheduleRulePayload;
+export type UpdateDoctorScheduleRulePayload = DoctorScheduleRulePayload;
