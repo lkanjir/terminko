@@ -23,5 +23,14 @@ export const doctorService = {
     },
     delete(id:number):Promise<void>{
         return api.delete(`${doctorsPath}/${id}`).then((r)=>r.data);
+    },
+    getCount():Promise<number>{
+        return api.get(`${doctorsPath}/count`).then((r)=>r.data);
+    },
+    getWorkingCount():Promise<number>{
+        return api.get(`${doctorsPath}/count/working`).then((r)=>r.data);
+    },
+    getOnLeaveCount():Promise<number>{
+        return api.get(`${doctorsPath}/count/on-leave`).then((r)=>r.data);
     }
 }
