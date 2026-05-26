@@ -1,27 +1,17 @@
-import type { Call } from "./call";
-
 export type CallMessageSpeaker="CALLER"|"AGENT"|"SYSTEM";
 
 export interface CallMessage{
     id:number,
-    call:Call,
+    callId:number,
     sequenceNo:number,
     speaker:CallMessageSpeaker,
     textContent:string,
-    occuredAt:string,
+    occurredAt:string,
     createdAt:string
 }
 
 export interface CreateCallMessagePayload{
     speaker:string,
     textContent:string,
-    occuredAt?:string
-}
-
-export interface UpdateCallMessagePayload{
-    call?:Call,
-    sequenceNo?:number,
-    speaker?:string,
-    textContent?:string,
-    occuredAt?:string,
+    occurredAt?:string
 }

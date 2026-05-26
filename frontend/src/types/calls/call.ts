@@ -3,13 +3,13 @@ export type CallStatus="IN_PROGRESS"|"CREATED"|"COMPLETED"|"FAILED"|"MISSED";
 export interface Call{
     id:number,
     elevenLabsConversationId:string,
-    callerPhone:string,
+    callerPhone:string|null,
     status:CallStatus,
-    startedAt:string,
-    endedAt:string,
-    durationSeconds:0,
-    summary:string,
-    outcome:string,
+    startedAt:string|null,
+    endedAt:string|null,
+    durationSeconds:number|null,
+    summary:string|null,
+    outcome:string|null,
     createdAt:string,
     updatedAt:string
 }

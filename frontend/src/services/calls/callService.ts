@@ -16,5 +16,11 @@ export const callService={
     },
     create(payload:CreateCallPayload):Promise<Call>{
         return api.post(callPath,payload).then((r)=>r.data);
+    },
+    getCount():Promise<number>{
+        return api.get(`${callPath}/count`).then((r)=>r.data);
+    },
+    getAverageDuration():Promise<number>{
+        return api.get(`${callPath}/avg-duration`).then((r)=>r.data);
     }
 }

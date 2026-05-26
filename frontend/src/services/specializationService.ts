@@ -23,5 +23,8 @@ export const specializationService ={
     },
     delete(id:number):Promise<void>{
         return api.delete(`${specializationsPath}/${id}`).then((r)=>r.data);
+    },
+    getCount():Promise<number>{
+        return api.get(`${specializationsPath}/count`).then((r)=>r.data);
     }
 };
