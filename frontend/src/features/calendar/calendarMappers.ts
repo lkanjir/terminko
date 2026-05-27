@@ -5,9 +5,10 @@ import type { AvailabilitySlot } from "../../types/scheduling/availability";
 import type { DoctorScheduleRule } from "../../types/scheduling/doctorScheduleRule";
 import type { ScheduleOverride } from "../../types/scheduling/scheduleOverride";
 import type { TimeWindow } from "../../types/scheduling/timeWindow";
+import { appointmentEndsAtIso, appointmentStartsAtIso, type AppointmentFormValues } from "./appointmentForms";
 import { buildWeeklyRrule, resolveRuleDates, type RuleFormValues } from "./calendarForms";
 
-export type CalendarEventKind = "rule" | "override" | "appointment" | "availability" | "draft";
+export type CalendarEventKind = "rule" | "override" | "appointment" | "availability" | "draft" | "appointment-draft";
 
 export type TerminkoCalendarEvent = EventInput & {
   rrule?: string;
@@ -162,6 +163,27 @@ export function mapAppointmentsToEvents(appointments: Appointment[]): TerminkoCa
       sourceId: appointment.id,
     },
   }));
+}
+
+export function mapDraftAppointmentToEvents(values: AppointmentFormValues, zone: string): TerminkoCalendarEvent[] {
+  if (!values.localDate || !values.startTime || !Number.isFinite(values.durationMinutes) || values.durationMinutes <= 0) {
+    return [];
+  }
+
+  return [
+    {
+      id: "appointment-draft",
+      title: values.patientName.trim() || "New appointment",
+      start: appointmentStartsAtIso(values, zone),
+      end: appointmentEndsAtIso(values, zone),
+      backgroundColor: "#f97316",
+      borderColor: "#ea580c",
+      textColor: "#ffffff",
+      extendedProps: {
+        kind: "appointment-draft",
+      },
+    } satisfies TerminkoCalendarEvent,
+  ];
 }
 
 export function mapAvailabilityToEvents(slots: AvailabilitySlot[]): TerminkoCalendarEvent[] {

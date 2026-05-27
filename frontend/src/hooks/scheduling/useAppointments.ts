@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { availabilityPath } from "../../services/scheduling/availabilityService";
 import { appointmentPath,appointmentService } from "../../services/scheduling/appointmentService";
 import type { AppointmentStatus,UpdateAppointmentStatusPayload } from "../../types/scheduling/appointment";
 
@@ -26,7 +27,12 @@ export function useCreateAppointment(){
     const queryClient=useQueryClient();
     return useMutation({
         mutationFn:appointmentService.create,
-        onSuccess:()=>queryClient.invalidateQueries({queryKey:[appointmentPath]})
+        onSuccess:async()=> {
+            await Promise.all([
+                queryClient.invalidateQueries({queryKey:[appointmentPath]}),
+                queryClient.invalidateQueries({queryKey:[availabilityPath]}),
+            ]);
+        }
     });
 }
 
@@ -34,6 +40,11 @@ export function useUpdateAppointmentStatus(){
     const queryClient=useQueryClient();
     return useMutation({
         mutationFn:({id,payload}:{id:number,payload:UpdateAppointmentStatusPayload})=>appointmentService.updateStatus(id,payload),
-        onSuccess:()=>queryClient.invalidateQueries({queryKey:[appointmentPath]})
+        onSuccess:async()=> {
+            await Promise.all([
+                queryClient.invalidateQueries({queryKey:[appointmentPath]}),
+                queryClient.invalidateQueries({queryKey:[availabilityPath]}),
+            ]);
+        }
     });
 }

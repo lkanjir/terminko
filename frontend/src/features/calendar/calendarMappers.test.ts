@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   mapAppointmentsToEvents,
   mapAvailabilityToEvents,
+  mapDraftAppointmentToEvents,
   mapDraftRuleToEvents,
   mapOverridesToEvents,
   mapRulesToEvents,
@@ -161,6 +162,26 @@ describe("calendar event mappers", () => {
     expect(events[0].extendedProps.kind).toBe("draft");
     expect(events[0].start).toBe("2026-05-26T10:00:00");
     expect(events[1].start).toBe("2026-05-27T10:00:00");
+  });
+
+  it("maps draft appointments to visible calendar events", () => {
+    const [event] = mapDraftAppointmentToEvents(
+      {
+        localDate: "2026-05-26",
+        startTime: "09:15",
+        durationMinutes: 30,
+        patientName: "Ivan Ilic",
+        patientPhone: "",
+        reason: "",
+        idempotencyKey: "calendar-test-key",
+      },
+      "Europe/Zagreb",
+    );
+
+    expect(event.title).toBe("Ivan Ilic");
+    expect(event.start).toBe("2026-05-26T09:15:00.000+02:00");
+    expect(event.end).toBe("2026-05-26T09:45:00.000+02:00");
+    expect(event.extendedProps.kind).toBe("appointment-draft");
   });
 
   it("derives local date and offset ranges in the selected doctor zone", () => {
