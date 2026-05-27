@@ -130,17 +130,45 @@ export function mapAppointmentsToEvents(appointments: Appointment[]): TerminkoCa
 }
 
 export function mapAvailabilityToEvents(slots: AvailabilitySlot[]): TerminkoCalendarEvent[] {
-  return slots.map<TerminkoCalendarEvent>((slot, index) => ({
-    id: `availability-${slot.doctorId}-${slot.startsAt}-${index}`,
-    title: "Available",
-    start: slot.startsAt,
-    end: slot.endsAt,
+  return mergeAvailabilitySlots(slots).map<TerminkoCalendarEvent>((window, index) => ({
+    id: `availability-${window.doctorId}-${window.startsAt}-${index}`,
+    title: "",
+    start: window.startsAt,
+    end: window.endsAt,
     display: "background" as const,
     backgroundColor: "#bbf7d0",
     extendedProps: {
       kind: "availability",
     },
   }));
+}
+
+function mergeAvailabilitySlots(slots: AvailabilitySlot[]) {
+  const sortedSlots = [...slots].sort((a, b) => {
+    const doctorDelta = a.doctorId - b.doctorId;
+    return doctorDelta || isoMillis(a.startsAt) - isoMillis(b.startsAt) || isoMillis(a.endsAt) - isoMillis(b.endsAt);
+  });
+
+  return sortedSlots.reduce<Array<Pick<AvailabilitySlot, "doctorId" | "startsAt" | "endsAt">>>((windows, slot) => {
+    const last = windows.at(-1);
+    const slotStart = isoMillis(slot.startsAt);
+    const slotEnd = isoMillis(slot.endsAt);
+
+    if (!last || last.doctorId !== slot.doctorId || slotStart > isoMillis(last.endsAt)) {
+      windows.push({
+        doctorId: slot.doctorId,
+        startsAt: slot.startsAt,
+        endsAt: slot.endsAt,
+      });
+      return windows;
+    }
+
+    if (slotEnd > isoMillis(last.endsAt)) {
+      last.endsAt = slot.endsAt;
+    }
+
+    return windows;
+  }, []);
 }
 
 export function toVisibleRange(start: Date, end: Date, zone: string) {
@@ -183,6 +211,11 @@ function endDateForWindow(localDate: string, endsNextDay: boolean) {
 
 function plusDays(localDate: string, days: number) {
   return DateTime.fromISO(localDate).plus({ days }).toISODate() ?? localDate;
+}
+
+function isoMillis(value: string) {
+  const millis = DateTime.fromISO(value).toMillis();
+  return Number.isFinite(millis) ? millis : 0;
 }
 
 function timeWindowDurationMinutes(startTime: string, endTime: string, endsNextDay: boolean) {

@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { availabilityPath } from "../../services/scheduling/availabilityService";
 import { scheduleOverrideService } from "../../services/scheduling/scheduleOverrideService";
 import type { ScheduleOverrideRangePayload,UpdateScheduleOverridePayload } from "../../types/scheduling/scheduleOverride";
 
@@ -18,7 +19,12 @@ export function useUpdateOverride(doctorId: number) {
     return useMutation({
         mutationFn: ({ localDate, payload }: { localDate: string; payload: UpdateScheduleOverridePayload }) =>
             scheduleOverrideService.update(doctorId, localDate, payload),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: overridesKey(doctorId) }),
+        onSuccess: async () => {
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: overridesKey(doctorId) }),
+                queryClient.invalidateQueries({ queryKey: [availabilityPath] }),
+            ]);
+        },
     });
 }
 
@@ -27,9 +33,12 @@ export function useUpdateOverrideRange(doctorId: number) {
     return useMutation({
         mutationFn: (payload: ScheduleOverrideRangePayload) =>
             scheduleOverrideService.updateRange(doctorId, payload),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: overridesKey(doctorId) });
-            queryClient.invalidateQueries({ queryKey: overridesRangeKey(doctorId) });
+        onSuccess: async () => {
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: overridesKey(doctorId) }),
+                queryClient.invalidateQueries({ queryKey: overridesRangeKey(doctorId) }),
+                queryClient.invalidateQueries({ queryKey: [availabilityPath] }),
+            ]);
         },
     });
 }
@@ -38,6 +47,11 @@ export function useDeleteOverride(doctorId: number) {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: (localDate: string) => scheduleOverrideService.delete(doctorId, localDate),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: overridesKey(doctorId) }),
+        onSuccess: async () => {
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: overridesKey(doctorId) }),
+                queryClient.invalidateQueries({ queryKey: [availabilityPath] }),
+            ]);
+        },
     });
 }

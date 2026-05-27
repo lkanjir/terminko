@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { availabilityPath } from "../../services/scheduling/availabilityService";
 import { scheduleRuleService } from "../../services/scheduling/scheduleRuleService";
 import type { CreateDoctorScheduleRulePayload, UpdateDoctorScheduleRulePayload } from "../../types/scheduling/doctorScheduleRule";
 import type { CreateDoctorScheduleRuleGroupPayload } from "../../types/scheduling/doctorScheduleRuleGroup";
@@ -35,7 +36,12 @@ export function useCreateRule(doctorId: number) {
     return useMutation({
         mutationFn: (payload: CreateDoctorScheduleRulePayload) =>
             scheduleRuleService.createRule(doctorId, payload),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: rulesKey(doctorId) }),
+        onSuccess: async () => {
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: rulesKey(doctorId) }),
+                queryClient.invalidateQueries({ queryKey: [availabilityPath] }),
+            ]);
+        },
     });
 }
 
@@ -44,7 +50,12 @@ export function useUpdateRule(doctorId: number) {
     return useMutation({
         mutationFn: ({ ruleId, payload }: { ruleId: number; payload: UpdateDoctorScheduleRulePayload }) =>
             scheduleRuleService.updateRule(doctorId, ruleId, payload),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: rulesKey(doctorId) }),
+        onSuccess: async () => {
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: rulesKey(doctorId) }),
+                queryClient.invalidateQueries({ queryKey: [availabilityPath] }),
+            ]);
+        },
     });
 }
 
@@ -52,6 +63,11 @@ export function useDeleteRule(doctorId: number) {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: (ruleId: number) => scheduleRuleService.deleteRule(doctorId, ruleId),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: rulesKey(doctorId) }),
+        onSuccess: async () => {
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: rulesKey(doctorId) }),
+                queryClient.invalidateQueries({ queryKey: [availabilityPath] }),
+            ]);
+        },
     });
 }

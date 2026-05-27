@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { mapAppointmentsToEvents, mapOverridesToEvents, mapRulesToEvents, toVisibleRange } from "./calendarMappers";
+import {
+  mapAppointmentsToEvents,
+  mapAvailabilityToEvents,
+  mapOverridesToEvents,
+  mapRulesToEvents,
+  toVisibleRange,
+} from "./calendarMappers";
 import type { Appointment } from "../../types/scheduling/appointment";
+import type { AvailabilitySlot } from "../../types/scheduling/availability";
 import type { DoctorScheduleRule } from "../../types/scheduling/doctorScheduleRule";
 import type { ScheduleOverride } from "../../types/scheduling/scheduleOverride";
 
@@ -93,6 +100,46 @@ describe("calendar event mappers", () => {
     expect(event.title).toBe("Ivan Ilic");
     expect(event.start).toBe(appointment.startsAt);
     expect(event.borderColor).toBe("#2563eb");
+  });
+
+  it("merges contiguous availability slots into silent background events", () => {
+    const slots: AvailabilitySlot[] = [
+      {
+        doctorId: 3,
+        doctorName: "Dr. Ana Horvat",
+        specializationId: 1,
+        specializationName: "Cardiology",
+        startsAt: "2026-05-26T09:00:00+02:00",
+        endsAt: "2026-05-26T09:30:00+02:00",
+        durationMinutes: 30,
+      },
+      {
+        doctorId: 3,
+        doctorName: "Dr. Ana Horvat",
+        specializationId: 1,
+        specializationName: "Cardiology",
+        startsAt: "2026-05-26T09:15:00+02:00",
+        endsAt: "2026-05-26T09:45:00+02:00",
+        durationMinutes: 30,
+      },
+      {
+        doctorId: 3,
+        doctorName: "Dr. Ana Horvat",
+        specializationId: 1,
+        specializationName: "Cardiology",
+        startsAt: "2026-05-26T09:45:00+02:00",
+        endsAt: "2026-05-26T10:15:00+02:00",
+        durationMinutes: 30,
+      },
+    ];
+
+    const events = mapAvailabilityToEvents(slots);
+    const [event] = events;
+
+    expect(events).toHaveLength(1);
+    expect(event.title).toBe("");
+    expect(event.start).toBe("2026-05-26T09:00:00+02:00");
+    expect(event.end).toBe("2026-05-26T10:15:00+02:00");
   });
 
   it("derives local date and offset ranges in the selected doctor zone", () => {
