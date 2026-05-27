@@ -17,7 +17,7 @@ public class DoctorController {
         this.doctorService=doctorService;
     }
     @GetMapping(ApiEndpoints.Doctors.GET_ALL)
-    PageResponse<DoctorResponse> getAll(@PageableDefault(sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable){
+    PageResponse<DoctorResponse> getAll(@PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable){
         return doctorService.getAllDoctors(pageable);
     }
 
