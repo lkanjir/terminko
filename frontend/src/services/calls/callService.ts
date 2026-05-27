@@ -1,15 +1,12 @@
 import type { Call,CreateCallPayload } from "../../types/calls/call";
 import type { PageResponse } from "../../types/pageResponse";
 import api from "../api";
+import { listFromPageOrArray, numberFromResponse } from "../response";
 export const callPath="/calls";
-
-function listFromResponse(data: PageResponse<Call> | Call[]) {
-    return Array.isArray(data) ? data : data.content ?? [];
-}
 
 export const callService={
     getAll():Promise<Call[]>{
-        return api.get<PageResponse<Call> | Call[]>(callPath).then((r)=>listFromResponse(r.data));
+        return api.get<PageResponse<Call> | Call[]>(callPath).then((r)=>listFromPageOrArray(r.data));
     },
     getById(id:number):Promise<Call>{
         return api.get(`${callPath}/${id}`).then((r)=>r.data);
@@ -18,9 +15,9 @@ export const callService={
         return api.post(callPath,payload).then((r)=>r.data);
     },
     getCount():Promise<number>{
-        return api.get(`${callPath}/count`).then((r)=>r.data);
+        return api.get(`${callPath}/count`).then((r)=>numberFromResponse(r.data));
     },
     getAverageDuration():Promise<number>{
-        return api.get(`${callPath}/avg-duration`).then((r)=>r.data);
+        return api.get(`${callPath}/avg-duration`).then((r)=>numberFromResponse(r.data));
     }
 }
