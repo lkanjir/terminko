@@ -70,11 +70,38 @@ export function buildRulePayload(values: RuleFormValues): DoctorScheduleRulePayl
     dtstartDate: values.dtstartDate,
     untilDate: values.untilDate || null,
     rrule: null,
-    dates: values.dates,
+    dates: resolveRuleDates(values),
     startTime: values.startTime,
     endTime: values.endTime,
     endsNextDay: values.endsNextDay,
   };
+}
+
+export function resolveRuleDates(values: Pick<RuleFormValues, "dates" | "dtstartDate" | "untilDate">) {
+  if (values.dates.length > 0) {
+    return [...new Set(values.dates)].sort();
+  }
+
+  return expandDateRange(values.dtstartDate, values.untilDate || values.dtstartDate);
+}
+
+export function expandDateRange(fromDate: string, toDate: string) {
+  const start = DateTime.fromISO(fromDate);
+  const end = DateTime.fromISO(toDate);
+
+  if (!start.isValid || !end.isValid || end < start) {
+    return [];
+  }
+
+  const dates: string[] = [];
+  for (let cursor = start; cursor <= end; cursor = cursor.plus({ days: 1 })) {
+    const localDate = cursor.toISODate();
+    if (localDate) {
+      dates.push(localDate);
+    }
+  }
+
+  return dates;
 }
 
 export function emptyRuleFormValues(date: string, zone: string): RuleFormValues {

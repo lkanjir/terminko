@@ -31,6 +31,18 @@ describe("calendar rule forms", () => {
     expect(payload.dates).toEqual(["2026-05-26", "2026-05-28"]);
   });
 
+  it("expands a DATES rule range when no explicit dates are selected", () => {
+    const payload = buildRulePayload({
+      ...emptyRuleFormValues("2026-05-26", "Europe/Zagreb"),
+      recurrenceType: "DATES",
+      untilDate: "2026-05-28",
+      dates: [],
+      weekdays: [],
+    });
+
+    expect(payload.dates).toEqual(["2026-05-26", "2026-05-27", "2026-05-28"]);
+  });
+
   it("keeps weekday order stable for generated weekly RRULEs", () => {
     expect(buildWeeklyRrule(["FR", "MO", "WE"])).toBe("FREQ=WEEKLY;BYDAY=MO,WE,FR");
   });

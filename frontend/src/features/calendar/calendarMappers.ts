@@ -5,8 +5,9 @@ import type { AvailabilitySlot } from "../../types/scheduling/availability";
 import type { DoctorScheduleRule } from "../../types/scheduling/doctorScheduleRule";
 import type { ScheduleOverride } from "../../types/scheduling/scheduleOverride";
 import type { TimeWindow } from "../../types/scheduling/timeWindow";
+import { buildWeeklyRrule, resolveRuleDates, type RuleFormValues } from "./calendarForms";
 
-export type CalendarEventKind = "rule" | "override" | "appointment" | "availability";
+export type CalendarEventKind = "rule" | "override" | "appointment" | "availability" | "draft";
 
 export type TerminkoCalendarEvent = EventInput & {
   rrule?: string;
@@ -61,6 +62,40 @@ export function mapRulesToEvents(rules: DoctorScheduleRule[]): TerminkoCalendarE
       end: toLocalDateTime(endDateForWindow(date, rule.endsNextDay), rule.endTime),
     }));
   });
+}
+
+export function mapDraftRuleToEvents(values: RuleFormValues): TerminkoCalendarEvent[] {
+  const base = {
+    title: values.name.trim() || "Draft schedule rule",
+    backgroundColor: "#0f766e",
+    borderColor: "#0d9488",
+    textColor: "#ffffff",
+    extendedProps: {
+      kind: "draft" as const,
+    },
+  };
+
+  if (values.recurrenceType === "RRULE") {
+    if (values.weekdays.length === 0) {
+      return [];
+    }
+
+    return [
+      {
+        ...base,
+        id: "draft-rule",
+        rrule: buildDraftDisplayRrule(values),
+        duration: { minutes: timeWindowDurationMinutes(values.startTime, values.endTime, values.endsNextDay) },
+      } satisfies TerminkoCalendarEvent,
+    ];
+  }
+
+  return resolveRuleDates(values).map<TerminkoCalendarEvent>((date, index) => ({
+    ...base,
+    id: `draft-rule-${date}-${index}`,
+    start: toLocalDateTime(date, values.startTime),
+    end: toLocalDateTime(endDateForWindow(date, values.endsNextDay), values.endTime),
+  }));
 }
 
 export function mapOverridesToEvents(overrides: ScheduleOverride[]): TerminkoCalendarEvent[] {
@@ -187,6 +222,11 @@ function buildDisplayRrule(rule: DoctorScheduleRule) {
   const normalizedRrule = stripRrulePrefix(rule.rrule ?? "");
   const until = rule.untilDate ? `;UNTIL=${toBasicDateTime(rule.untilDate, "23:59:59")}` : "";
   return `DTSTART:${toBasicDateTime(rule.dtstartDate, rule.startTime)}\nRRULE:${normalizedRrule}${until}`;
+}
+
+function buildDraftDisplayRrule(values: RuleFormValues) {
+  const until = values.untilDate ? `;UNTIL=${toBasicDateTime(values.untilDate, "23:59:59")}` : "";
+  return `DTSTART:${toBasicDateTime(values.dtstartDate, values.startTime)}\nRRULE:${buildWeeklyRrule(values.weekdays)}${until}`;
 }
 
 function stripRrulePrefix(rrule: string) {
