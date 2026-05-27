@@ -20,6 +20,7 @@ import type { TimeWindow } from "../types/scheduling/timeWindow";
 import {
   emptyRuleFormValues,
   buildRulePayload,
+  resolveRuleDates,
   WEEKDAY_OPTIONS,
   weekdayForDate,
   type RuleFormValues,
@@ -28,6 +29,7 @@ import {
 import {
   mapAppointmentsToEvents,
   mapAvailabilityToEvents,
+  mapDraftRuleToEvents,
   mapOverridesToEvents,
   mapRulesToEvents,
   toVisibleRange,
@@ -92,6 +94,7 @@ export default function CalendarPage() {
   const [showAvailability, setShowAvailability] = useState(true);
   const [ruleForm, setRuleForm] = useState<RuleFormValues>(() => emptyRuleFormValues(currentDate, doctorZone));
   const [editingRuleId, setEditingRuleId] = useState<number | null>(null);
+  const [draftRuleActive, setDraftRuleActive] = useState(false);
   const [newDateValue, setNewDateValue] = useState(currentDate);
   const [overrideForm, setOverrideForm] = useState<OverrideFormValues>(() => defaultOverrideForm(currentDate));
   const [selectedOverrideId, setSelectedOverrideId] = useState<number | null>(null);
@@ -129,11 +132,16 @@ export default function CalendarPage() {
       ...(showRules ? mapRulesToEvents(rulesQuery.data ?? []) : []),
       ...(showOverrides ? mapOverridesToEvents(overridesQuery.data ?? []) : []),
       ...(showAppointments ? mapAppointmentsToEvents(appointmentsQuery.data ?? []) : []),
+      ...(draftRuleActive && inspectorTab === "rule" && editingRuleId == null ? mapDraftRuleToEvents(ruleForm) : []),
     ];
   }, [
     appointmentsQuery.data,
     availabilityQuery.data,
+    draftRuleActive,
+    editingRuleId,
+    inspectorTab,
     overridesQuery.data,
+    ruleForm,
     rulesQuery.data,
     showAppointments,
     showAvailability,
@@ -152,6 +160,7 @@ export default function CalendarPage() {
     setSelectedDoctorId(value ? Number(value) : null);
     setEditingRuleId(null);
     setSelectedOverrideId(null);
+    setDraftRuleActive(false);
   }
 
   function handleDatesSet(arg: DatesSetArg) {
@@ -170,6 +179,7 @@ export default function CalendarPage() {
 
     setInspectorTab("rule");
     setEditingRuleId(null);
+    setDraftRuleActive(true);
     setSelectedOverrideId(null);
     setRuleForm((prev) => ({
       ...emptyRuleFormValues(localDate, doctorZone),
@@ -209,6 +219,7 @@ export default function CalendarPage() {
     const weekdays = parseWeeklyDays(rule.rrule) ?? [weekdayForDate(rule.dtstartDate, doctorZone)];
     setInspectorTab("rule");
     setEditingRuleId(rule.id);
+    setDraftRuleActive(false);
     setRuleForm({
       name: rule.name,
       groupId: rule.groupId == null ? "" : String(rule.groupId),
@@ -240,6 +251,22 @@ export default function CalendarPage() {
 
   function updateRuleForm<K extends keyof RuleFormValues>(key: K, value: RuleFormValues[K]) {
     setRuleForm((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function updateRuleRecurrenceType(recurrenceType: RuleFormValues["recurrenceType"]) {
+    setRuleForm((prev) => {
+      const hasDefaultDate = prev.dates.length === 1 && prev.dates[0] === prev.dtstartDate;
+
+      return {
+        ...prev,
+        recurrenceType,
+        dates: recurrenceType === "DATES" && hasDefaultDate ? [] : prev.dates,
+        weekdays:
+          recurrenceType === "RRULE" && prev.weekdays.length === 0
+            ? [weekdayForDate(prev.dtstartDate, doctorZone)]
+            : prev.weekdays,
+      };
+    });
   }
 
   function toggleWeekday(day: WeekdayCode) {
@@ -281,8 +308,9 @@ export default function CalendarPage() {
       return;
     }
 
-    if (ruleForm.recurrenceType === "DATES" && ruleForm.dates.length === 0) {
-      window.alert("Add at least one explicit date.");
+    const dates = ruleForm.recurrenceType === "DATES" ? resolveRuleDates(ruleForm) : [];
+    if (ruleForm.recurrenceType === "DATES" && dates.length === 0) {
+      window.alert("Set a valid date range or add at least one explicit date.");
       return;
     }
 
@@ -291,6 +319,7 @@ export default function CalendarPage() {
     if (editingRuleId == null) {
       const created = await createRule.mutateAsync(payload);
       setEditingRuleId(created.id);
+      setDraftRuleActive(false);
     } else {
       await updateRule.mutateAsync({ ruleId: editingRuleId, payload });
     }
@@ -302,6 +331,7 @@ export default function CalendarPage() {
     }
 
     await deleteRule.mutateAsync(editingRuleId);
+    setDraftRuleActive(false);
     clearRuleForm();
   }
 
@@ -317,6 +347,7 @@ export default function CalendarPage() {
 
   function clearRuleForm() {
     setEditingRuleId(null);
+    setDraftRuleActive(false);
     setRuleForm(emptyRuleFormValues(currentDate, doctorZone));
     setNewDateValue(currentDate);
   }
@@ -522,8 +553,8 @@ export default function CalendarPage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-sm">
-                  <ModeButton active={ruleForm.recurrenceType === "RRULE"} label="Weekly" onClick={() => updateRuleForm("recurrenceType", "RRULE")} />
-                  <ModeButton active={ruleForm.recurrenceType === "DATES"} label="Dates" onClick={() => updateRuleForm("recurrenceType", "DATES")} />
+                  <ModeButton active={ruleForm.recurrenceType === "RRULE"} label="Weekly" onClick={() => updateRuleRecurrenceType("RRULE")} />
+                  <ModeButton active={ruleForm.recurrenceType === "DATES"} label="Dates" onClick={() => updateRuleRecurrenceType("DATES")} />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
