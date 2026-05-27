@@ -1,5 +1,17 @@
 name: terminko
 services:
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.6.2
+    container_name: mykeycloak
+    command:
+      - start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "127.0.0.1:9000:8080"
+      
   db:
     container_name: terminko-db
     image: postgres:18
@@ -32,3 +44,4 @@ volumes:
 secrets:
   postgres_password:
     file: ./secrets/postgres_password.txt
+
