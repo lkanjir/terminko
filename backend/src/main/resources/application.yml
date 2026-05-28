@@ -4,6 +4,14 @@ spring:
       - optional:file:.env[.properties]
       - optional:file:../.env[.properties]
 
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:https://auth-dev.lukakanjir.com/realms/terminko-dev}
+          audiences:
+            - ${KEYCLOAK_AUDIENCE:terminko-api-dev}
+
   application:
     name: backend
 

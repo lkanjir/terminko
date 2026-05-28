@@ -10,6 +10,7 @@ import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
 @Service
 public class CallMessageService {
@@ -38,5 +39,16 @@ public class CallMessageService {
         ));
 
         return CallMessageResponse.from(callMessage);
+    }
+
+    public List<CallMessageResponse> getMessages(Long callId) {
+        if (!callRepository.existsById(callId)) {
+            throw new ResourceNotFoundException("Call not found: " + callId);
+        }
+
+        return callMessageRepository.findByCallIdOrderBySequenceNo(callId)
+                .stream()
+                .map(CallMessageResponse::from)
+                .toList();
     }
 }

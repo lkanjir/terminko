@@ -6,7 +6,7 @@ type IconProps = {
 };
 
 export function DashboardIcon({ size = 24, color, enabled = true }: IconProps) {
-  let activeColor: string = enabled ? "#111827" : "#787776";
+  const activeColor = enabled ? "#111827" : "#787776";
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path
@@ -18,7 +18,7 @@ export function DashboardIcon({ size = 24, color, enabled = true }: IconProps) {
 }
 
 export function DoctorsIcon({ size = 24, color, enabled = true }: IconProps) {
-  let activeColor: string = enabled ? "#111827" : "#787776";
+  const activeColor = enabled ? "#111827" : "#787776";
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path
@@ -45,7 +45,7 @@ export function DoctorsIcon({ size = 24, color, enabled = true }: IconProps) {
 }
 
 export function CalendarIcon({ size = 24, color, enabled = true }: IconProps) {
-  let activeColor: string = enabled ? "#111827" : "#787776";
+  const activeColor = enabled ? "#111827" : "#787776";
 
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -63,7 +63,7 @@ export function CalendarIcon({ size = 24, color, enabled = true }: IconProps) {
 }
 
 export function CalendarSuccessIcon({ size = 24, color, enabled = true }: IconProps) {
-  let activeColor: string = enabled ? "#111827" : "#787776";
+  const activeColor = enabled ? "#111827" : "#787776";
   return (
     <svg width={size} height={size} viewBox="0 0 26 28" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path
@@ -74,7 +74,7 @@ export function CalendarSuccessIcon({ size = 24, color, enabled = true }: IconPr
   );
 }
 export function AddIcon({ size = 24, color, enabled = true }: IconProps) {
-  let activeColor: string = enabled ? "#111827" : "#787776";
+  const activeColor = enabled ? "#111827" : "#787776";
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M25.3333 17.3307H17.3333V25.3307H14.6667V17.3307H6.66666V14.664H14.6667V6.664H17.3333V14.664H25.3333V17.3307Z" fill={color ? color : activeColor} />
@@ -82,7 +82,7 @@ export function AddIcon({ size = 24, color, enabled = true }: IconProps) {
   );
 }
 export function SpecializationsIcon({ size = 24, color, enabled = true }: IconProps) {
-  let activeColor: string = enabled ? "#111827" : "#787776";
+  const activeColor = enabled ? "#111827" : "#787776";
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path
@@ -110,7 +110,7 @@ export function SpecializationsIcon({ size = 24, color, enabled = true }: IconPr
   );
 }
 export function SettingsIcon({ size = 24, color, enabled = true }: IconProps) {
-  let activeColor: string = enabled ? "#111827" : "#787776";
+  const activeColor = enabled ? "#111827" : "#787776";
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path
@@ -121,7 +121,7 @@ export function SettingsIcon({ size = 24, color, enabled = true }: IconProps) {
   );
 }
 export function MicrophoneIcon({ size = 24, color, enabled = true }: IconProps) {
-  let activeColor: string = enabled ? "#111827" : "#787776";
+  const activeColor = enabled ? "#111827" : "#787776";
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path
@@ -133,7 +133,7 @@ export function MicrophoneIcon({ size = 24, color, enabled = true }: IconProps) 
 }
 
 export function UserIcon({ size = 24, color, enabled = true }: IconProps) {
-  let activeColor: string = enabled ? "#111827" : "#787776";
+  const activeColor = enabled ? "#111827" : "#787776";
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path
@@ -155,7 +155,7 @@ export function UserIcon({ size = 24, color, enabled = true }: IconProps) {
 }
 
 export function CheckmarkIcon({ size = 24, color, enabled = true }: IconProps) {
-  let activeColor: string = enabled ? "#111827" : "#787776";
+  const activeColor = enabled ? "#111827" : "#787776";
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path
@@ -167,7 +167,7 @@ export function CheckmarkIcon({ size = 24, color, enabled = true }: IconProps) {
 }
 
 export function MorePeopleIcon({ size = 24, color, enabled = true }: IconProps) {
-  let activeColor: string = enabled ? "#111827" : "#787776";
+  const activeColor = enabled ? "#111827" : "#787776";
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path
@@ -199,7 +199,7 @@ export function MorePeopleIcon({ size = 24, color, enabled = true }: IconProps) 
 }
 
 export function SunshadeIcon({ size = 24, color, enabled = true }: IconProps) {
-  let activeColor: string = enabled ? "#111827" : "#787776";
+  const activeColor = enabled ? "#111827" : "#787776";
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path
@@ -238,7 +238,7 @@ export function SunshadeIcon({ size = 24, color, enabled = true }: IconProps) {
 }
 
 export function EyeIcon({ size = 24, color, enabled = true }: IconProps) {
-  let activeColor: string = enabled ? "#111827" : "#787776";
+  const activeColor = enabled ? "#111827" : "#787776";
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path
@@ -258,7 +258,7 @@ export function EyeIcon({ size = 24, color, enabled = true }: IconProps) {
 }
 
 export function ArrowIcon({ size = 24, color, enabled = true, className }: IconProps) {
-  let activeColor: string = enabled ? "#111827" : "#787776";
+  const activeColor = enabled ? "#111827" : "#787776";
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
       <path
@@ -270,7 +270,7 @@ export function ArrowIcon({ size = 24, color, enabled = true, className }: IconP
 }
 
 export function CallInIcon({ size = 24, color, enabled = true, className }: IconProps) {
-  let activeColor: string = enabled ? "#111827" : "#787776";
+  const activeColor = enabled ? "#111827" : "#787776";
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
       <path
@@ -282,7 +282,7 @@ export function CallInIcon({ size = 24, color, enabled = true, className }: Icon
 }
 
 export function TimeDecreseIcon({ size = 24, color, enabled = true }: IconProps) {
-  let activeColor: string = enabled ? "#111827" : "#787776";
+  const activeColor = enabled ? "#111827" : "#787776";
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path
@@ -294,7 +294,7 @@ export function TimeDecreseIcon({ size = 24, color, enabled = true }: IconProps)
 }
 
 export function TimeIncreseIcon({ size = 24, color, enabled = true }: IconProps) {
-  let activeColor: string = enabled ? "#111827" : "#787776";
+  const activeColor = enabled ? "#111827" : "#787776";
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path

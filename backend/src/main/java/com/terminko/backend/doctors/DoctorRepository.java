@@ -25,4 +25,7 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
 
     @EntityGraph(attributePaths = {"specializations"})
     Optional<Doctor> findById(Long id);
+
+    @EntityGraph(attributePaths = {"specializations"})
+    Optional<Doctor> findByEmail(String email);
 }

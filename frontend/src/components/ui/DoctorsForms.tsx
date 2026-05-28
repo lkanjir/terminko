@@ -1,227 +1,175 @@
-import { useEffect, useState } from "react";
-import { CloseIcon } from "../icons";
+import { useState } from "react";
+import type { Doctor } from "../../types/doctor";
+import type { Specialization } from "../../types/specialization";
 
 type DoctorsFormProps = {
   mode: string;
-  initialData?: any;
-  onSubmit: (data: any) => void;
+  initialData?: Doctor | null;
+  specializationOptions: Specialization[];
+  onSubmit: (data: DoctorsFormData) => void;
   onCancel: () => void;
 };
 
 export type DoctorsFormData = {
   fullName: string;
-  isActive: boolean;
-  specializations: string[];
+  specializationIds: number[];
   address: string;
   email: string;
-  phone: string;
-  timezone: string;
+  phoneNumber: string;
+  defaultAppointmentMinutes: number;
+  timeZone: string;
 };
 
-const allSpecializations = ["Cardiology", "Internal Medicine", "Pediatrics", "Allergy", "Dermatology", "Neurology", "Orthopedics", "Psychiatry", "Radiology", "Surgery"];
-const allTimezones = ["CET", "UTC", "EST", "PST", "MST", "GMT", "EET", "IST", "JST", "AEST"];
+const timeZoneOptions = ["Europe/Zagreb", "Europe/London", "Europe/Berlin", "UTC"];
 
-export default function DoctorsForm({ mode, initialData, onSubmit, onCancel }: DoctorsFormProps) {
-  const [formData, setFormData] = useState<DoctorsFormData>({ fullName: "", isActive: true, specializations: [], address: "", email: "", phone: "", timezone: "" });
-  const [selectedSpecialization, setSelectedSpecialization] = useState(allSpecializations[0]);
-  const availableSpecializations = allSpecializations.filter((spec) => !formData.specializations.includes(spec));
+function initialFormData(initialData?: Doctor | null): DoctorsFormData {
+  return {
+    fullName: initialData?.fullName || "",
+    specializationIds: initialData?.specializations.map((specialization) => specialization.id) ?? [],
+    address: initialData?.address || "",
+    email: initialData?.email || "",
+    phoneNumber: initialData?.phoneNumber || "",
+    defaultAppointmentMinutes: initialData?.defaultAppointmentMinutes ?? 30,
+    timeZone: initialData?.timeZone || "Europe/Zagreb",
+  };
+}
 
-  useEffect(() => {
-    if (initialData) {
-      setFormData({
-        fullName: initialData.fullName || "",
-        isActive: initialData.isActive ?? true,
-        specializations: initialData.specializations || [],
-        address: initialData.address || "",
-        email: initialData.email || "",
-        phone: initialData.phone || "",
-        timezone: initialData.timezone || "CET",
-      });
-    } else {
-      setFormData({ fullName: "", isActive: true, specializations: [], address: "", email: "", phone: "", timezone: "" });
-    }
-  }, [initialData]);
+export default function DoctorsForm({ mode, initialData, specializationOptions, onSubmit, onCancel }: DoctorsFormProps) {
+  const [formData, setFormData] = useState<DoctorsFormData>(() => initialFormData(initialData));
 
-  useEffect(() => {
-    if (availableSpecializations.length === 0) {
-      setSelectedSpecialization("");
-      return;
-    }
-
-    if (!availableSpecializations.includes(selectedSpecialization)) {
-      setSelectedSpecialization(availableSpecializations[0]);
-    }
-  }, [availableSpecializations, selectedSpecialization]);
-
-  function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const { name, value } = e.target;
+  function handleTextChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const { name, value } = event.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   }
 
-  function handleSelectChange(e: React.ChangeEvent<HTMLSelectElement>) {
-    const { name, value } = e.target;
-
-    if (name === "specializationSelect") {
-      setSelectedSpecialization(value);
-      return;
-    }
-
-    setFormData((prev) => ({ ...prev, [name]: value }));
+  function handleNumberChange(event: React.ChangeEvent<HTMLInputElement>) {
+    setFormData((prev) => ({ ...prev, defaultAppointmentMinutes: Number(event.target.value) }));
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  function handleSelectChange(event: React.ChangeEvent<HTMLSelectElement>) {
+    setFormData((prev) => ({ ...prev, timeZone: event.target.value }));
+  }
+
+  function handleSpecializationToggle(specializationId: number) {
+    setFormData((prev) => ({
+      ...prev,
+      specializationIds: prev.specializationIds.includes(specializationId)
+        ? prev.specializationIds.filter((id) => id !== specializationId)
+        : [...prev.specializationIds, specializationId],
+    }));
+  }
+
+  function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
     onSubmit(formData);
-  }
-
-  function handleAddSpecialization() {
-    if (!selectedSpecialization) {
-      return;
-    }
-
-    if (formData.specializations.includes(selectedSpecialization)) {
-      return;
-    }
-
-    setFormData((prev) => ({
-      ...prev,
-      specializations: [...prev.specializations, selectedSpecialization],
-    }));
-  }
-
-  function handleRemoveSpecialization(specToRemove: string) {
-    setFormData((prev) => ({
-      ...prev,
-      specializations: prev.specializations.filter((spec) => spec !== specToRemove),
-    }));
   }
 
   return (
     <form className="space-y-4 py-4" onSubmit={handleSubmit}>
-      <div>
-        <label htmlFor="fullName" className="mb-1 block text-sm font-medium text-gray-700">
-          Full Name
-        </label>
+      <label htmlFor="fullName" className="grid gap-1 text-sm font-medium text-gray-700">
+        Full name
         <input
           type="text"
           name="fullName"
           id="fullName"
           value={formData.fullName}
-          onChange={handleChange}
+          onChange={handleTextChange}
           className="w-full rounded-xl border border-gray-200 px-4 py-2 text-sm outline-none focus:border-slate-500"
-          placeholder="Npr. dr. Pero Peric"
+          placeholder="Npr. Dr. Ana Horvat"
           required
         />
-      </div>
+      </label>
 
-      <div>
-        <label htmlFor="address" className="mb-1 block text-sm font-medium text-gray-700">
-          Address
-        </label>
+      <label htmlFor="address" className="grid gap-1 text-sm font-medium text-gray-700">
+        Address
         <input
           type="text"
           name="address"
           id="address"
           value={formData.address}
-          onChange={handleChange}
+          onChange={handleTextChange}
           className="w-full rounded-xl border border-gray-200 px-4 py-2 text-sm outline-none focus:border-slate-500"
-          placeholder="Npr. Ulica123, Grad"
+          placeholder="Npr. Ulica 123, Zagreb"
           required
         />
-      </div>
+      </label>
 
-      <div>
-        <label htmlFor="email" className="mb-1 block text-sm font-medium text-gray-700">
-          Email
-        </label>
+      <label htmlFor="email" className="grid gap-1 text-sm font-medium text-gray-700">
+        Email
         <input
           type="email"
           name="email"
           id="email"
           value={formData.email}
-          onChange={handleChange}
+          onChange={handleTextChange}
           className="w-full rounded-xl border border-gray-200 px-4 py-2 text-sm outline-none focus:border-slate-500"
-          placeholder="npr. john.doe@example.com"
-          required
+          placeholder="ana.horvat@example.com"
         />
-      </div>
+      </label>
 
-      <div>
-        <label htmlFor="phone" className="mb-1 block text-sm font-medium text-gray-700">
-          Phone
-        </label>
+      <label htmlFor="phoneNumber" className="grid gap-1 text-sm font-medium text-gray-700">
+        Phone
         <input
           type="text"
-          name="phone"
-          id="phone"
-          value={formData.phone}
-          onChange={handleChange}
+          name="phoneNumber"
+          id="phoneNumber"
+          value={formData.phoneNumber}
+          onChange={handleTextChange}
           className="w-full rounded-xl border border-gray-200 px-4 py-2 text-sm outline-none focus:border-slate-500"
-          placeholder="Npr. 123-456-7890"
-          required
+          placeholder="+385 91 100 1001"
         />
-      </div>
+      </label>
 
-      <div>
-        <label htmlFor="specializations" className="mb-1 block text-sm font-medium text-gray-700">
-          Specializations
-        </label>
-        <div className="grid">
-          <div className="flex gap-2">
-            <select
-              name="specializationSelect"
-              id="specializationSelect"
-              value={selectedSpecialization}
-              onChange={handleSelectChange}
-              className=" select-element"
-              disabled={availableSpecializations.length === 0}
-            >
-              {availableSpecializations.map((spec) => (
-                <option key={spec} value={spec}>
-                  {spec}
-                </option>
-              ))}
-            </select>
-            <span
-              onClick={handleAddSpecialization}
-              className={`rounded-xl px-4 py-2 text-sm text-white shadow-sm ${availableSpecializations.length === 0 ? "cursor-not-allowed bg-slate-400" : "cursor-pointer bg-slate-800 hover:bg-slate-700"}`}
-            >
-              Add
-            </span>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {formData.specializations.map((spec: string, index: number) => (
-              <span key={index} className="basic-label flex items-center content-center  gap-1">
-                {spec}{" "}
-                <div onClick={() => handleRemoveSpecialization(spec)} className="flex items-center mt-1 p-1 h-full hover:bg-gray-300 rounded cursor-pointer">
-                  <CloseIcon size={12} />
-                </div>
-              </span>
-            ))}
-          </div>
+      <div className="grid gap-2">
+        <span className="text-sm font-medium text-gray-700">Specializations</span>
+        <div className="grid max-h-44 gap-2 overflow-y-auto rounded-xl border border-gray-200 p-3">
+          {specializationOptions.map((specialization) => (
+            <label key={specialization.id} className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={formData.specializationIds.includes(specialization.id)}
+                onChange={() => handleSpecializationToggle(specialization.id)}
+              />
+              {specialization.name}
+            </label>
+          ))}
         </div>
       </div>
 
-      <div>
-        <label htmlFor="timezone" className="mb-1 block text-sm font-medium text-gray-700">
-          Timezone
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label htmlFor="defaultAppointmentMinutes" className="grid gap-1 text-sm font-medium text-gray-700">
+          Default duration
+          <input
+            type="number"
+            name="defaultAppointmentMinutes"
+            id="defaultAppointmentMinutes"
+            value={formData.defaultAppointmentMinutes}
+            onChange={handleNumberChange}
+            min={5}
+            max={240}
+            step={5}
+            className="w-full rounded-xl border border-gray-200 px-4 py-2 text-sm outline-none focus:border-slate-500"
+            required
+          />
         </label>
-        <div className="flex">
-          <select name="timezone" id="timezone" value={formData.timezone} onChange={handleSelectChange} className="select-element">
-            {allTimezones.map((tz) => (
-              <option key={tz} value={tz}>
-                {tz}
+
+        <label htmlFor="timeZone" className="grid gap-1 text-sm font-medium text-gray-700">
+          Time zone
+          <select name="timeZone" id="timeZone" value={formData.timeZone} onChange={handleSelectChange} className="select-element">
+            {timeZoneOptions.map((timeZone) => (
+              <option key={timeZone} value={timeZone}>
+                {timeZone}
               </option>
             ))}
           </select>
-        </div>
+        </label>
       </div>
 
       <div className="flex justify-end gap-2 pt-4">
-        <button type="button" onClick={onCancel} className="rounded-xl border border-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer shadow-sm">
+        <button type="button" onClick={onCancel} className="rounded-xl border border-gray-200 px-4 py-2 text-sm text-gray-700 shadow-sm hover:bg-gray-50">
           Cancel
         </button>
-        <button type="submit" className="rounded-xl bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700 cursor-pointer shadow-sm">
+        <button type="submit" className="rounded-xl bg-slate-800 px-4 py-2 text-sm text-white shadow-sm hover:bg-slate-700">
           {mode === "create" ? "Create" : "Save"}
         </button>
       </div>

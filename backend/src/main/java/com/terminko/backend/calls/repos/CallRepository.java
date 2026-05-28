@@ -11,6 +11,8 @@ import java.util.Optional;
 public interface CallRepository extends JpaRepository<Call, Long> {
     boolean existsByElevenLabsConversationId(String elevenLabsConversationId);
 
+    Optional<Call> findByElevenLabsConversationId(String elevenLabsConversationId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         select c

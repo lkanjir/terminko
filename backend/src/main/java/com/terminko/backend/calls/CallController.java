@@ -40,6 +40,11 @@ public class CallController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+    @GetMapping(ApiEndpoints.Calls.GET_MESSAGES)
+    java.util.List<CallMessageResponse> getMessages(@Valid @NotNull @Positive @PathVariable Long id) {
+        return callMessageService.getMessages(id);
+    }
+
     @GetMapping(ApiEndpoints.Calls.GET_BY_ID)
     CallResponse getById(@Valid @NotNull @Positive @PathVariable Long id){
         return callService.getCallById(id);
