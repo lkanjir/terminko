@@ -39,3 +39,24 @@ export function useDeleteDoctor(){
         onSuccess:()=>queryClient.invalidateQueries({queryKey:[doctorsPath]})
     });
 }
+
+export function useDoctorCount(){
+    return useQuery({
+        queryKey:[doctorsPath,"count"],
+        queryFn:doctorService.getCount
+    });
+}
+
+export function useWorkingDoctorCount(){
+    return useQuery({
+        queryKey:[doctorsPath,"count","working"],
+        queryFn:doctorService.getWorkingCount
+    });
+}
+
+export function useOnLeaveDoctorCount(){
+    return useQuery({
+        queryKey:[doctorsPath,"count","on-leave"],
+        queryFn:doctorService.getOnLeaveCount
+    });
+}

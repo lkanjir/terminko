@@ -39,3 +39,10 @@ export function useDeleteSpecialization(){
         onSuccess:()=>queryClient.invalidateQueries({queryKey:[specializationsPath]})
     });
 }
+
+export function useSpecializationCount(){
+    return useQuery({
+        queryKey:[specializationsPath,"count"],
+        queryFn:specializationService.getCount
+    });
+}

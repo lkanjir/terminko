@@ -1,11 +1,13 @@
 import type { CreateDoctorPayload,UpdateDoctorPayload,Doctor } from "../types/doctor";
+import type { PageResponse } from "../types/pageResponse";
 import api from "./api";
+import { listFromPageOrArray, numberFromResponse } from "./response";
 
 export const doctorsPath="/doctors";
 
 export const doctorService = {
     getAll():Promise<Doctor[]>{
-        return api.get(doctorsPath).then((r)=>r.data);
+        return api.get<PageResponse<Doctor> | Doctor[]>(doctorsPath).then((r)=>listFromPageOrArray(r.data));
     },
     getById(id:number):Promise<Doctor>{
         return api.get(`${doctorsPath}/${id}`).then((r)=>r.data);
@@ -18,5 +20,14 @@ export const doctorService = {
     },
     delete(id:number):Promise<void>{
         return api.delete(`${doctorsPath}/${id}`).then((r)=>r.data);
+    },
+    getCount():Promise<number>{
+        return api.get(`${doctorsPath}/count`).then((r)=>numberFromResponse(r.data));
+    },
+    getWorkingCount():Promise<number>{
+        return api.get(`${doctorsPath}/count/working`).then((r)=>numberFromResponse(r.data));
+    },
+    getOnLeaveCount():Promise<number>{
+        return api.get(`${doctorsPath}/count/on-leave`).then((r)=>numberFromResponse(r.data));
     }
 }

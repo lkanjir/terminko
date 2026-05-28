@@ -1,5 +1,5 @@
 import type { TimeWindow } from "./timeWindow";
-export type ScheduleOverrideMode = "AVAILABLE" | "UNAVAILABLE" | "CUSTOM";
+export type ScheduleOverrideMode = "CLOSED" | "REPLACE" | "ADD";
 
 export interface ScheduleOverride{
     id: number;
@@ -12,17 +12,19 @@ export interface ScheduleOverride{
     updatedAt: string;
 }
 
-export interface CreateScheduleOverridePayload {
-    doctorId: number;
-    localDate: string;
+export interface ScheduleOverridePayload {
     mode: ScheduleOverrideMode;
     reason?: string;
     windows?: TimeWindow[];
 }
 
-export interface UpdateScheduleOverridePayload {
-    localDate?: string;
-    mode?: ScheduleOverrideMode;
+export interface ScheduleOverrideRangePayload {
+    fromDate: string;
+    toDate: string;
+    mode: ScheduleOverrideMode;
     reason?: string;
     windows?: TimeWindow[];
 }
+
+export type CreateScheduleOverridePayload = ScheduleOverridePayload;
+export type UpdateScheduleOverridePayload = ScheduleOverridePayload;

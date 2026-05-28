@@ -16,4 +16,7 @@ public interface DoctorScheduleRuleRepository extends JpaRepository<DoctorSchedu
 
     @EntityGraph(attributePaths = {"dates", "group"})
     Optional<DoctorScheduleRule> findByIdAndDoctorId(Long id, Long doctorId);
+
+    @EntityGraph(attributePaths = {"dates", "group"})
+    Optional<DoctorScheduleRule> findByDoctorIdAndNameAndActiveTrue(Long doctorId, String name);
 }

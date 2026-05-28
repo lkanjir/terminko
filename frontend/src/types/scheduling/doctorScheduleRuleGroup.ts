@@ -1,7 +1,6 @@
-import type { Doctor } from "../doctor"
 export interface DoctorScheduleRuleGroup{
     id:number,
-    doctor:Doctor,
+    doctorId:number,
     name:string,
     createdAt:string,
     updatedAt:string,

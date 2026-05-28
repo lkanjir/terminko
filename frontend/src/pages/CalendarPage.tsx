@@ -1,0 +1,1126 @@
+import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { isAxiosError } from "axios";
+import FullCalendar from "@fullcalendar/react";
+import dayGridPlugin from "@fullcalendar/daygrid";
+import timeGridPlugin from "@fullcalendar/timegrid";
+import interactionPlugin from "@fullcalendar/interaction";
+import rrulePlugin from "@fullcalendar/rrule";
+import luxonPlugin from "@fullcalendar/luxon3";
+import type { DateSelectArg, DatesSetArg, EventClickArg } from "@fullcalendar/core";
+import { DateTime } from "luxon";
+import { AddIcon, CalendarIcon, TrashIcon } from "../components/icons";
+import { useDoctors } from "../hooks/useDoctors";
+import { useAvailability } from "../hooks/scheduling/useAvailability";
+import { useAppointments, useCreateAppointment, useUpdateAppointmentStatus } from "../hooks/scheduling/useAppointments";
+import { useCreateRule, useCreateRuleGroup, useDeleteRule, useRuleGroups, useRules, useUpdateRule } from "../hooks/scheduling/useScheduleRules";
+import { useDeleteOverride, useOverrides, useUpdateOverride, useUpdateOverrideRange } from "../hooks/scheduling/useScheduleOverrides";
+import type { Doctor } from "../types/doctor";
+import type { Appointment, AppointmentStatus } from "../types/scheduling/appointment";
+import type { DoctorScheduleRule } from "../types/scheduling/doctorScheduleRule";
+import type { ScheduleOverride, ScheduleOverrideMode } from "../types/scheduling/scheduleOverride";
+import type { TimeWindow } from "../types/scheduling/timeWindow";
+import {
+  emptyRuleFormValues,
+  buildRulePayload,
+  resolveRuleDates,
+  WEEKDAY_OPTIONS,
+  weekdayForDate,
+  type RuleFormValues,
+  type WeekdayCode,
+} from "../features/calendar/calendarForms";
+import {
+  mapAppointmentsToEvents,
+  mapAvailabilityToEvents,
+  mapDraftAppointmentToEvents,
+  mapDraftRuleToEvents,
+  mapOverridesToEvents,
+  mapRulesToEvents,
+  toVisibleRange,
+} from "../features/calendar/calendarMappers";
+import {
+  appointmentStatusActions,
+  buildAppointmentPayload,
+  createAppointmentIdempotencyKey,
+  durationFromSelection,
+  emptyAppointmentFormValues,
+  statusLabel,
+  validateAppointmentForm,
+  type AppointmentFormValues,
+} from "../features/calendar/appointmentForms";
+
+const DEFAULT_ZONE = "Europe/Zagreb";
+
+type VisibleRange = ReturnType<typeof toVisibleRange> & {
+  viewType: string;
+};
+
+type InspectorTab = "rule" | "override" | "appointment";
+
+type OverrideFormValues = {
+  applyRange: boolean;
+  localDate: string;
+  fromDate: string;
+  toDate: string;
+  mode: ScheduleOverrideMode;
+  reason: string;
+  windows: TimeWindow[];
+};
+
+type ApiErrorResponse = {
+  message?: string;
+};
+
+function todayInZone(zone: string) {
+  return DateTime.now().setZone(zone).toISODate() ?? DateTime.now().toFormat("yyyy-MM-dd");
+}
+
+function timeInputValue(value: string) {
+  return value.slice(0, 5);
+}
+
+function defaultOverrideForm(date: string): OverrideFormValues {
+  return {
+    applyRange: false,
+    localDate: date,
+    fromDate: date,
+    toDate: date,
+    mode: "CLOSED",
+    reason: "",
+    windows: [{ startTime: "09:00", endTime: "17:00", endsNextDay: false }],
+  };
+}
+
+function selectedDoctor(doctors: Doctor[] | undefined, doctorId: number | null) {
+  return doctors?.find((doctor) => doctor.id === doctorId) ?? null;
+}
+
+function apiErrorMessage(error: unknown, fallback: string) {
+  if (isAxiosError<ApiErrorResponse>(error)) {
+    return error.response?.data?.message ?? error.message ?? fallback;
+  }
+
+  return fallback;
+}
+
+export default function CalendarPage() {
+  const doctorsQuery = useDoctors();
+  const doctors = useMemo(() => doctorsQuery.data ?? [], [doctorsQuery.data]);
+  const [selectedDoctorId, setSelectedDoctorId] = useState<number | null>(null);
+  const activeDoctorId = selectedDoctorId ?? doctors[0]?.id ?? null;
+  const doctor = selectedDoctor(doctors, activeDoctorId);
+  const doctorZone = doctor?.timeZone ?? DEFAULT_ZONE;
+  const currentDate = todayInZone(doctorZone);
+
+  const [visibleRange, setVisibleRange] = useState<VisibleRange | null>(null);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("rule");
+  const [showRules, setShowRules] = useState(true);
+  const [showOverrides, setShowOverrides] = useState(true);
+  const [showAppointments, setShowAppointments] = useState(true);
+  const [showAvailability, setShowAvailability] = useState(true);
+  const [ruleForm, setRuleForm] = useState<RuleFormValues>(() => emptyRuleFormValues(currentDate, doctorZone));
+  const [editingRuleId, setEditingRuleId] = useState<number | null>(null);
+  const [draftRuleActive, setDraftRuleActive] = useState(false);
+  const [newDateValue, setNewDateValue] = useState(currentDate);
+  const [overrideForm, setOverrideForm] = useState<OverrideFormValues>(() => defaultOverrideForm(currentDate));
+  const [selectedOverrideId, setSelectedOverrideId] = useState<number | null>(null);
+  const [appointmentForm, setAppointmentForm] = useState<AppointmentFormValues>(() => emptyAppointmentFormValues(currentDate, 30));
+  const [selectedAppointmentId, setSelectedAppointmentId] = useState<number | null>(null);
+  const [selectedAppointmentSnapshot, setSelectedAppointmentSnapshot] = useState<Appointment | null>(null);
+  const [draftAppointmentActive, setDraftAppointmentActive] = useState(false);
+  const [appointmentError, setAppointmentError] = useState<string | null>(null);
+  const [newGroupName, setNewGroupName] = useState("");
+
+  const ruleGroupsQuery = useRuleGroups(activeDoctorId);
+  const rulesQuery = useRules(activeDoctorId);
+  const overridesQuery = useOverrides(activeDoctorId, visibleRange?.fromDate ?? null, visibleRange?.toDate ?? null);
+  const appointmentsQuery = useAppointments({
+    doctorId: activeDoctorId ?? undefined,
+    from: visibleRange?.fromDateTime ?? null,
+    to: visibleRange?.toDateTime ?? null,
+    enabled: activeDoctorId != null,
+  });
+  const availabilityQuery = useAvailability({
+    doctorId: activeDoctorId ?? undefined,
+    from: visibleRange?.fromDateTime ?? null,
+    to: visibleRange?.toDateTime ?? null,
+    durationMinutes: doctor?.defaultAppointmentMinutes,
+    limit: 200,
+    enabled: activeDoctorId != null && showAvailability && visibleRange?.viewType !== "dayGridMonth",
+  });
+
+  const createRule = useCreateRule(activeDoctorId ?? 0);
+  const updateRule = useUpdateRule(activeDoctorId ?? 0);
+  const deleteRule = useDeleteRule(activeDoctorId ?? 0);
+  const createRuleGroup = useCreateRuleGroup(activeDoctorId ?? 0);
+  const updateOverride = useUpdateOverride(activeDoctorId ?? 0);
+  const updateOverrideRange = useUpdateOverrideRange(activeDoctorId ?? 0);
+  const deleteOverride = useDeleteOverride(activeDoctorId ?? 0);
+  const createAppointment = useCreateAppointment();
+  const updateAppointmentStatus = useUpdateAppointmentStatus();
+
+  const queriedAppointment = appointmentsQuery.data?.find((appointment) => appointment.id === selectedAppointmentId) ?? null;
+  const selectedAppointment = queriedAppointment ?? (selectedAppointmentSnapshot?.id === selectedAppointmentId ? selectedAppointmentSnapshot : null);
+
+  const calendarEvents = [
+    ...(showAvailability ? mapAvailabilityToEvents(availabilityQuery.data ?? []) : []),
+    ...(showRules ? mapRulesToEvents(rulesQuery.data ?? []) : []),
+    ...(showOverrides ? mapOverridesToEvents(overridesQuery.data ?? []) : []),
+    ...(showAppointments ? mapAppointmentsToEvents(appointmentsQuery.data ?? []) : []),
+    ...(draftRuleActive && inspectorTab === "rule" && editingRuleId == null ? mapDraftRuleToEvents(ruleForm) : []),
+    ...(draftAppointmentActive && inspectorTab === "appointment" && selectedAppointmentId == null ? mapDraftAppointmentToEvents(appointmentForm, doctorZone) : []),
+  ];
+
+  const loadingCalendar =
+    rulesQuery.isLoading ||
+    overridesQuery.isLoading ||
+    appointmentsQuery.isLoading ||
+    (showAvailability && availabilityQuery.isLoading);
+
+  function handleDoctorChange(event: ChangeEvent<HTMLSelectElement>) {
+    const value = event.target.value;
+    const nextDoctorId = value ? Number(value) : null;
+    const nextDoctor = selectedDoctor(doctors, nextDoctorId);
+    const nextCurrentDate = todayInZone(nextDoctor?.timeZone ?? DEFAULT_ZONE);
+    setSelectedDoctorId(nextDoctorId);
+    setEditingRuleId(null);
+    setSelectedOverrideId(null);
+    setDraftRuleActive(false);
+    setSelectedAppointmentId(null);
+    setSelectedAppointmentSnapshot(null);
+    setDraftAppointmentActive(false);
+    setAppointmentError(null);
+    setAppointmentForm(emptyAppointmentFormValues(nextCurrentDate, nextDoctor?.defaultAppointmentMinutes ?? 30));
+  }
+
+  function handleDatesSet(arg: DatesSetArg) {
+    setVisibleRange({
+      ...toVisibleRange(arg.start, arg.end, doctorZone),
+      viewType: arg.view.type,
+    });
+  }
+
+  function showAppointmentInspector() {
+    setInspectorTab("appointment");
+
+    if (!draftAppointmentActive && selectedAppointmentId == null) {
+      setAppointmentForm((prev) => ({
+        ...prev,
+        durationMinutes: doctor?.defaultAppointmentMinutes ?? 30,
+      }));
+    }
+  }
+
+  function applySelection(arg: DateSelectArg) {
+    if (inspectorTab === "appointment") {
+      applyAppointmentSelection(arg);
+      return;
+    }
+
+    const start = DateTime.fromJSDate(arg.start).setZone(doctorZone);
+    const end = DateTime.fromJSDate(arg.end).setZone(doctorZone);
+    const localDate = start.toISODate() ?? currentDate;
+    const endDate = end.toISODate() ?? localDate;
+    const endsNextDay = endDate !== localDate && !arg.allDay;
+
+    setInspectorTab("rule");
+    setEditingRuleId(null);
+    setDraftRuleActive(true);
+    setSelectedOverrideId(null);
+    setSelectedAppointmentId(null);
+    setSelectedAppointmentSnapshot(null);
+    setDraftAppointmentActive(false);
+    setRuleForm((prev) => ({
+      ...emptyRuleFormValues(localDate, doctorZone),
+      name: prev.name,
+      startTime: arg.allDay ? prev.startTime : start.toFormat("HH:mm"),
+      endTime: arg.allDay ? prev.endTime : end.toFormat("HH:mm"),
+      endsNextDay,
+      dates: [localDate],
+      weekdays: [weekdayForDate(localDate, doctorZone)],
+    }));
+    setNewDateValue(localDate);
+    setOverrideForm(defaultOverrideForm(localDate));
+  }
+
+  function applyAppointmentSelection(arg: DateSelectArg) {
+    const start = DateTime.fromJSDate(arg.start).setZone(doctorZone);
+    const end = DateTime.fromJSDate(arg.end).setZone(doctorZone);
+    const localDate = start.toISODate() ?? currentDate;
+    const durationMinutes = arg.allDay
+      ? doctor?.defaultAppointmentMinutes ?? 30
+      : durationFromSelection(start, end, doctor?.defaultAppointmentMinutes ?? 30);
+
+    setSelectedAppointmentId(null);
+    setSelectedAppointmentSnapshot(null);
+    setSelectedOverrideId(null);
+    setEditingRuleId(null);
+    setDraftRuleActive(false);
+    setDraftAppointmentActive(true);
+    setAppointmentError(null);
+    setAppointmentForm((prev) => ({
+      ...prev,
+      localDate,
+      startTime: arg.allDay ? prev.startTime : start.toFormat("HH:mm"),
+      durationMinutes,
+      idempotencyKey: createAppointmentIdempotencyKey(),
+    }));
+  }
+
+  function handleEventClick(arg: EventClickArg) {
+    const kind = arg.event.extendedProps.kind as string | undefined;
+    const sourceId = Number(arg.event.extendedProps.sourceId);
+
+    if (kind === "rule") {
+      const rule = rulesQuery.data?.find((item) => item.id === sourceId);
+      if (rule) {
+        editRule(rule);
+      }
+      return;
+    }
+
+    if (kind === "override") {
+      const override = overridesQuery.data?.find((item) => item.id === sourceId);
+      if (override) {
+        editOverride(override);
+      }
+      return;
+    }
+
+    if (kind === "appointment") {
+      const appointment = appointmentsQuery.data?.find((item) => item.id === sourceId);
+      if (appointment) {
+        editAppointment(appointment);
+      }
+    }
+  }
+
+  function editRule(rule: DoctorScheduleRule) {
+    const dates = rule.dates.length > 0 ? rule.dates : [rule.dtstartDate];
+    const weekdays = parseWeeklyDays(rule.rrule) ?? [weekdayForDate(rule.dtstartDate, doctorZone)];
+    setInspectorTab("rule");
+    setEditingRuleId(rule.id);
+    setDraftRuleActive(false);
+    setSelectedAppointmentId(null);
+    setSelectedAppointmentSnapshot(null);
+    setDraftAppointmentActive(false);
+    setAppointmentError(null);
+    setRuleForm({
+      name: rule.name,
+      groupId: rule.groupId == null ? "" : String(rule.groupId),
+      recurrenceType: rule.recurrenceType,
+      dtstartDate: rule.dtstartDate,
+      untilDate: rule.untilDate ?? "",
+      weekdays,
+      dates,
+      startTime: timeInputValue(rule.startTime),
+      endTime: timeInputValue(rule.endTime),
+      endsNextDay: rule.endsNextDay,
+    });
+    setNewDateValue(dates[0]);
+  }
+
+  function editOverride(override: ScheduleOverride) {
+    setInspectorTab("override");
+    setSelectedOverrideId(override.id);
+    setSelectedAppointmentId(null);
+    setSelectedAppointmentSnapshot(null);
+    setDraftAppointmentActive(false);
+    setOverrideForm({
+      applyRange: false,
+      localDate: override.localDate,
+      fromDate: override.localDate,
+      toDate: override.localDate,
+      mode: override.mode,
+      reason: override.reason ?? "",
+      windows: override.windows.length > 0 ? override.windows.map((window) => ({ ...window })) : [{ startTime: "09:00", endTime: "17:00", endsNextDay: false }],
+    });
+  }
+
+  function editAppointment(appointment: Appointment) {
+    const startsAt = DateTime.fromISO(appointment.startsAt).setZone(doctorZone);
+    const endsAt = DateTime.fromISO(appointment.endsAt).setZone(doctorZone);
+    const durationMinutes = Math.round(endsAt.diff(startsAt, "minutes").minutes);
+
+    setInspectorTab("appointment");
+    setSelectedAppointmentId(appointment.id);
+    setSelectedAppointmentSnapshot(appointment);
+    setSelectedOverrideId(null);
+    setEditingRuleId(null);
+    setDraftRuleActive(false);
+    setDraftAppointmentActive(false);
+    setAppointmentError(null);
+    setAppointmentForm({
+      localDate: startsAt.toISODate() ?? appointment.localDate,
+      startTime: startsAt.toFormat("HH:mm"),
+      durationMinutes: Number.isFinite(durationMinutes) && durationMinutes > 0 ? durationMinutes : doctor?.defaultAppointmentMinutes ?? 30,
+      patientName: appointment.patientName ?? "",
+      patientPhone: appointment.patientPhone ?? "",
+      reason: appointment.reason ?? "",
+      idempotencyKey: appointment.idempotencyKey ?? createAppointmentIdempotencyKey(),
+    });
+  }
+
+  function updateRuleForm<K extends keyof RuleFormValues>(key: K, value: RuleFormValues[K]) {
+    setRuleForm((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function updateRuleRecurrenceType(recurrenceType: RuleFormValues["recurrenceType"]) {
+    setRuleForm((prev) => {
+      const hasDefaultDate = prev.dates.length === 1 && prev.dates[0] === prev.dtstartDate;
+
+      return {
+        ...prev,
+        recurrenceType,
+        dates: recurrenceType === "DATES" && hasDefaultDate ? [] : prev.dates,
+        weekdays:
+          recurrenceType === "RRULE" && prev.weekdays.length === 0
+            ? [weekdayForDate(prev.dtstartDate, doctorZone)]
+            : prev.weekdays,
+      };
+    });
+  }
+
+  function toggleWeekday(day: WeekdayCode) {
+    setRuleForm((prev) => {
+      const selected = prev.weekdays.includes(day);
+      const weekdays = selected ? prev.weekdays.filter((item) => item !== day) : [...prev.weekdays, day];
+      return { ...prev, weekdays };
+    });
+  }
+
+  function addExplicitDate() {
+    if (!newDateValue || ruleForm.dates.includes(newDateValue)) {
+      return;
+    }
+
+    setRuleForm((prev) => ({
+      ...prev,
+      dates: [...prev.dates, newDateValue].sort(),
+      dtstartDate: prev.dtstartDate || newDateValue,
+    }));
+  }
+
+  function removeExplicitDate(date: string) {
+    setRuleForm((prev) => ({
+      ...prev,
+      dates: prev.dates.filter((item) => item !== date),
+    }));
+  }
+
+  async function handleRuleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (activeDoctorId == null) {
+      return;
+    }
+
+    if (ruleForm.recurrenceType === "RRULE" && ruleForm.weekdays.length === 0) {
+      window.alert("Select at least one weekday.");
+      return;
+    }
+
+    const dates = ruleForm.recurrenceType === "DATES" ? resolveRuleDates(ruleForm) : [];
+    if (ruleForm.recurrenceType === "DATES" && dates.length === 0) {
+      window.alert("Set a valid date range or add at least one explicit date.");
+      return;
+    }
+
+    const payload = buildRulePayload(ruleForm);
+
+    if (editingRuleId == null) {
+      const created = await createRule.mutateAsync(payload);
+      setEditingRuleId(created.id);
+      setDraftRuleActive(false);
+    } else {
+      await updateRule.mutateAsync({ ruleId: editingRuleId, payload });
+    }
+  }
+
+  async function handleDeleteRule() {
+    if (editingRuleId == null || !window.confirm("Delete this schedule rule?")) {
+      return;
+    }
+
+    await deleteRule.mutateAsync(editingRuleId);
+    setDraftRuleActive(false);
+    clearRuleForm();
+  }
+
+  async function handleCreateGroup() {
+    if (activeDoctorId == null || newGroupName.trim() === "") {
+      return;
+    }
+
+    const group = await createRuleGroup.mutateAsync({ name: newGroupName.trim() });
+    setRuleForm((prev) => ({ ...prev, groupId: String(group.id) }));
+    setNewGroupName("");
+  }
+
+  function clearRuleForm() {
+    setEditingRuleId(null);
+    setDraftRuleActive(false);
+    setRuleForm(emptyRuleFormValues(currentDate, doctorZone));
+    setNewDateValue(currentDate);
+  }
+
+  function updateOverrideForm<K extends keyof OverrideFormValues>(key: K, value: OverrideFormValues[K]) {
+    setOverrideForm((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function updateOverrideWindow(index: number, key: keyof TimeWindow, value: string | boolean) {
+    setOverrideForm((prev) => ({
+      ...prev,
+      windows: prev.windows.map((window, windowIndex) => (windowIndex === index ? { ...window, [key]: value } : window)),
+    }));
+  }
+
+  function addOverrideWindow() {
+    setOverrideForm((prev) => ({
+      ...prev,
+      windows: [...prev.windows, { startTime: "09:00", endTime: "17:00", endsNextDay: false }],
+    }));
+  }
+
+  function removeOverrideWindow(index: number) {
+    setOverrideForm((prev) => ({
+      ...prev,
+      windows: prev.windows.filter((_, windowIndex) => windowIndex !== index),
+    }));
+  }
+
+  function updateAppointmentForm<K extends keyof AppointmentFormValues>(key: K, value: AppointmentFormValues[K]) {
+    setAppointmentError(null);
+    setAppointmentForm((prev) => ({ ...prev, [key]: value }));
+    if (selectedAppointmentId == null) {
+      setDraftAppointmentActive(true);
+    }
+  }
+
+  async function handleOverrideSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (activeDoctorId == null) {
+      return;
+    }
+
+    const windows = overrideForm.mode === "CLOSED" ? [] : overrideForm.windows;
+    const payload = {
+      mode: overrideForm.mode,
+      reason: overrideForm.reason.trim() || undefined,
+      windows,
+    };
+
+    if (overrideForm.applyRange) {
+      await updateOverrideRange.mutateAsync({
+        fromDate: overrideForm.fromDate,
+        toDate: overrideForm.toDate,
+        ...payload,
+      });
+      return;
+    }
+
+    const updated = await updateOverride.mutateAsync({
+      localDate: overrideForm.localDate,
+      payload,
+    });
+    setSelectedOverrideId(updated.id);
+  }
+
+  async function handleDeleteOverride() {
+    if (!overrideForm.localDate || !window.confirm("Remove this override?")) {
+      return;
+    }
+
+    await deleteOverride.mutateAsync(overrideForm.localDate);
+    setSelectedOverrideId(null);
+    setOverrideForm(defaultOverrideForm(overrideForm.localDate));
+  }
+
+  async function handleAppointmentSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAppointmentError(null);
+
+    if (activeDoctorId == null) {
+      setAppointmentError("Select a doctor before booking.");
+      return;
+    }
+
+    const validationError = validateAppointmentForm(appointmentForm);
+    if (validationError) {
+      setAppointmentError(validationError);
+      return;
+    }
+
+    try {
+      const created = await createAppointment.mutateAsync(buildAppointmentPayload(appointmentForm, activeDoctorId, doctorZone));
+      setShowAppointments(true);
+      editAppointment(created);
+    } catch (error) {
+      setAppointmentError(apiErrorMessage(error, "Could not book the appointment."));
+    }
+  }
+
+  async function handleAppointmentStatusChange(status: AppointmentStatus) {
+    if (selectedAppointmentId == null) {
+      return;
+    }
+
+    setAppointmentError(null);
+
+    try {
+      const updated = await updateAppointmentStatus.mutateAsync({ id: selectedAppointmentId, payload: { status } });
+      editAppointment(updated);
+    } catch (error) {
+      setAppointmentError(apiErrorMessage(error, "Could not update the appointment status."));
+    }
+  }
+
+  function clearAppointmentForm() {
+    setSelectedAppointmentId(null);
+    setSelectedAppointmentSnapshot(null);
+    setDraftAppointmentActive(false);
+    setAppointmentError(null);
+    setAppointmentForm(emptyAppointmentFormValues(currentDate, doctor?.defaultAppointmentMinutes ?? 30));
+  }
+
+  const selectedRuleName = editingRuleId == null ? "New schedule rule" : "Edit schedule rule";
+  const selectedOverrideName = selectedOverrideId == null ? "New override" : "Edit override";
+  const selectedAppointmentName = selectedAppointmentId == null ? "New appointment" : `Appointment #${selectedAppointmentId}`;
+
+  return (
+    <section className="grid gap-5 px-1 md:px-4">
+      <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 xl:flex-row xl:items-end xl:justify-between">
+        <div className="grid gap-2">
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 place-items-center rounded bg-blue-100">
+              <CalendarIcon color="#1d4ed8" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-semibold text-slate-950">Calendar</h1>
+              <p className="text-sm text-slate-600">Manage doctor schedules, overrides, generated availability, and bookings.</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-[minmax(220px,320px)_auto] sm:items-end">
+          <label className="grid gap-1 text-sm font-medium text-slate-700">
+            Doctor
+            <select value={activeDoctorId ?? ""} onChange={handleDoctorChange} className="rounded border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm">
+              <option value="">Select doctor</option>
+              {doctors.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.fullName}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {doctor && (
+            <div className="rounded border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+              <span className="font-semibold">{doctor.timeZone}</span>
+              <span className="mx-2 text-slate-300">/</span>
+              {doctor.defaultAppointmentMinutes} min appointments
+            </div>
+          )}
+        </div>
+      </header>
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
+        <div className="min-w-0 rounded-lg bg-white p-3 shadow-lg">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div className="flex flex-wrap gap-2 text-sm">
+              <ToggleButton label="Rules" checked={showRules} onChange={setShowRules} />
+              <ToggleButton label="Overrides" checked={showOverrides} onChange={setShowOverrides} />
+              <ToggleButton label="Appointments" checked={showAppointments} onChange={setShowAppointments} />
+              <ToggleButton label="Availability" checked={showAvailability} onChange={setShowAvailability} />
+            </div>
+
+            <div className="text-sm text-slate-500">
+              {loadingCalendar ? "Loading calendar..." : visibleRange ? `${visibleRange.fromDate} to ${visibleRange.toDate}` : "Waiting for calendar range"}
+            </div>
+          </div>
+
+          <FullCalendar
+            plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, rrulePlugin, luxonPlugin]}
+            initialView="timeGridWeek"
+            timeZone={doctorZone}
+            firstDay={1}
+            nowIndicator
+            selectable
+            selectMirror
+            allDaySlot
+            slotMinTime="06:00:00"
+            slotMaxTime="22:00:00"
+            height="auto"
+            eventDisplay="block"
+            headerToolbar={{
+              left: "prev,next today",
+              center: "title",
+              right: "dayGridMonth,timeGridWeek,timeGridDay",
+            }}
+            events={calendarEvents}
+            datesSet={handleDatesSet}
+            select={applySelection}
+            eventClick={handleEventClick}
+          />
+        </div>
+
+        <aside className="grid content-start gap-4">
+          <div className="rounded-lg bg-white p-4 shadow-lg">
+            <div className="grid grid-cols-3 rounded border border-slate-200 bg-slate-50 p-1 text-sm font-semibold">
+              <button
+                type="button"
+                onClick={() => setInspectorTab("rule")}
+                className={inspectorTab === "rule" ? "rounded bg-white px-3 py-2 text-blue-700 shadow-sm" : "rounded px-3 py-2 text-slate-500"}
+              >
+                Rules
+              </button>
+              <button
+                type="button"
+                onClick={() => setInspectorTab("override")}
+                className={inspectorTab === "override" ? "rounded bg-white px-3 py-2 text-blue-700 shadow-sm" : "rounded px-3 py-2 text-slate-500"}
+              >
+                Overrides
+              </button>
+              <button
+                type="button"
+                onClick={showAppointmentInspector}
+                className={inspectorTab === "appointment" ? "rounded bg-white px-3 py-2 text-blue-700 shadow-sm" : "rounded px-3 py-2 text-slate-500"}
+              >
+                Appointments
+              </button>
+            </div>
+
+            {inspectorTab === "rule" ? (
+              <form className="mt-4 grid gap-4" onSubmit={handleRuleSubmit}>
+                <PanelHeading title={selectedRuleName} actionLabel="Clear" onAction={clearRuleForm} />
+
+                <label className="grid gap-1 text-sm font-medium text-slate-700">
+                  Name
+                  <input value={ruleForm.name} onChange={(event) => updateRuleForm("name", event.target.value)} required className="rounded border border-slate-300 px-3 py-2" />
+                </label>
+
+                <div className="grid gap-2">
+                  <label className="grid gap-1 text-sm font-medium text-slate-700">
+                    Group
+                    <select value={ruleForm.groupId} onChange={(event) => updateRuleForm("groupId", event.target.value)} className="rounded border border-slate-300 px-3 py-2">
+                      <option value="">No group</option>
+                      {(ruleGroupsQuery.data ?? []).map((group) => (
+                        <option key={group.id} value={group.id}>
+                          {group.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <div className="grid grid-cols-[1fr_auto] gap-2">
+                    <input
+                      value={newGroupName}
+                      onChange={(event) => setNewGroupName(event.target.value)}
+                      placeholder="New group"
+                      className="rounded border border-slate-300 px-3 py-2 text-sm"
+                    />
+                    <button type="button" onClick={() => void handleCreateGroup()} className="rounded bg-slate-800 px-3 py-2 text-sm font-semibold text-white">
+                      Add
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <ModeButton active={ruleForm.recurrenceType === "RRULE"} label="Weekly" onClick={() => updateRuleRecurrenceType("RRULE")} />
+                  <ModeButton active={ruleForm.recurrenceType === "DATES"} label="Dates" onClick={() => updateRuleRecurrenceType("DATES")} />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="grid gap-1 text-sm font-medium text-slate-700">
+                    Starts
+                    <input type="date" value={ruleForm.dtstartDate} onChange={(event) => updateRuleForm("dtstartDate", event.target.value)} required className="rounded border border-slate-300 px-3 py-2" />
+                  </label>
+                  <label className="grid gap-1 text-sm font-medium text-slate-700">
+                    Ends
+                    <input type="date" value={ruleForm.untilDate} onChange={(event) => updateRuleForm("untilDate", event.target.value)} className="rounded border border-slate-300 px-3 py-2" />
+                  </label>
+                </div>
+
+                {ruleForm.recurrenceType === "RRULE" ? (
+                  <div className="grid gap-2">
+                    <span className="text-sm font-medium text-slate-700">Weekdays</span>
+                    <div className="grid grid-cols-7 gap-1">
+                      {WEEKDAY_OPTIONS.map((day) => (
+                        <button
+                          key={day.value}
+                          type="button"
+                          onClick={() => toggleWeekday(day.value)}
+                          className={[
+                            "rounded border px-2 py-2 text-xs font-semibold",
+                            ruleForm.weekdays.includes(day.value) ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-600",
+                          ].join(" ")}
+                        >
+                          {day.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid gap-2">
+                    <span className="text-sm font-medium text-slate-700">Explicit dates</span>
+                    <div className="grid grid-cols-[1fr_auto] gap-2">
+                      <input type="date" value={newDateValue} onChange={(event) => setNewDateValue(event.target.value)} className="rounded border border-slate-300 px-3 py-2" />
+                      <button type="button" onClick={addExplicitDate} className="rounded bg-slate-800 px-3 py-2 text-sm font-semibold text-white">
+                        Add
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {ruleForm.dates.map((date) => (
+                        <button key={date} type="button" onClick={() => removeExplicitDate(date)} className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-700 hover:bg-red-100">
+                          {date}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <TimeWindowEditor
+                  startTime={ruleForm.startTime}
+                  endTime={ruleForm.endTime}
+                  endsNextDay={ruleForm.endsNextDay}
+                  onStartChange={(value) => updateRuleForm("startTime", value)}
+                  onEndChange={(value) => updateRuleForm("endTime", value)}
+                  onEndsNextDayChange={(value) => updateRuleForm("endsNextDay", value)}
+                />
+
+                <div className="grid grid-cols-[1fr_auto] gap-2">
+                  <button type="submit" disabled={createRule.isPending || updateRule.isPending || activeDoctorId == null} className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300">
+                    {editingRuleId == null ? "Create rule" : "Save rule"}
+                  </button>
+                  {editingRuleId != null && (
+                    <button type="button" onClick={() => void handleDeleteRule()} className="rounded border border-red-200 px-3 py-2 text-red-700 hover:bg-red-50">
+                      <TrashIcon color="#b91c1c" />
+                    </button>
+                  )}
+                </div>
+              </form>
+            ) : inspectorTab === "override" ? (
+              <form className="mt-4 grid gap-4" onSubmit={handleOverrideSubmit}>
+                <PanelHeading title={selectedOverrideName} actionLabel="Reset" onAction={() => setOverrideForm(defaultOverrideForm(currentDate))} />
+
+                <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                  <input type="checkbox" checked={overrideForm.applyRange} onChange={(event) => updateOverrideForm("applyRange", event.target.checked)} />
+                  Apply to date range
+                </label>
+
+                {overrideForm.applyRange ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="grid gap-1 text-sm font-medium text-slate-700">
+                      From
+                      <input type="date" value={overrideForm.fromDate} onChange={(event) => updateOverrideForm("fromDate", event.target.value)} required className="rounded border border-slate-300 px-3 py-2" />
+                    </label>
+                    <label className="grid gap-1 text-sm font-medium text-slate-700">
+                      To
+                      <input type="date" value={overrideForm.toDate} onChange={(event) => updateOverrideForm("toDate", event.target.value)} required className="rounded border border-slate-300 px-3 py-2" />
+                    </label>
+                  </div>
+                ) : (
+                  <label className="grid gap-1 text-sm font-medium text-slate-700">
+                    Date
+                    <input type="date" value={overrideForm.localDate} onChange={(event) => updateOverrideForm("localDate", event.target.value)} required className="rounded border border-slate-300 px-3 py-2" />
+                  </label>
+                )}
+
+                <div className="grid grid-cols-3 gap-2 text-sm">
+                  <ModeButton active={overrideForm.mode === "CLOSED"} label="Closed" onClick={() => updateOverrideForm("mode", "CLOSED")} />
+                  <ModeButton active={overrideForm.mode === "REPLACE"} label="Replace" onClick={() => updateOverrideForm("mode", "REPLACE")} />
+                  <ModeButton active={overrideForm.mode === "ADD"} label="Add" onClick={() => updateOverrideForm("mode", "ADD")} />
+                </div>
+
+                <label className="grid gap-1 text-sm font-medium text-slate-700">
+                  Reason
+                  <input value={overrideForm.reason} onChange={(event) => updateOverrideForm("reason", event.target.value)} className="rounded border border-slate-300 px-3 py-2" />
+                </label>
+
+                {overrideForm.mode !== "CLOSED" && (
+                  <div className="grid gap-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-slate-700">Windows</span>
+                      <button type="button" onClick={addOverrideWindow} className="inline-flex items-center gap-1 rounded bg-slate-800 px-2 py-1 text-xs font-semibold text-white">
+                        <AddIcon size={16} color="#ffffff" />
+                        Add
+                      </button>
+                    </div>
+
+                    {overrideForm.windows.map((window, index) => (
+                      <div key={`${window.startTime}-${index}`} className="grid gap-2 rounded border border-slate-200 p-3">
+                        <TimeWindowEditor
+                          startTime={timeInputValue(window.startTime)}
+                          endTime={timeInputValue(window.endTime)}
+                          endsNextDay={window.endsNextDay}
+                          onStartChange={(value) => updateOverrideWindow(index, "startTime", value)}
+                          onEndChange={(value) => updateOverrideWindow(index, "endTime", value)}
+                          onEndsNextDayChange={(value) => updateOverrideWindow(index, "endsNextDay", value)}
+                        />
+                        {overrideForm.windows.length > 1 && (
+                          <button type="button" onClick={() => removeOverrideWindow(index)} className="justify-self-start text-xs font-semibold text-red-700">
+                            Remove window
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-[1fr_auto] gap-2">
+                  <button type="submit" disabled={updateOverride.isPending || updateOverrideRange.isPending || activeDoctorId == null} className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300">
+                    Save override
+                  </button>
+                  {!overrideForm.applyRange && selectedOverrideId != null && (
+                    <button type="button" onClick={() => void handleDeleteOverride()} className="rounded border border-red-200 px-3 py-2 text-red-700 hover:bg-red-50">
+                      <TrashIcon color="#b91c1c" />
+                    </button>
+                  )}
+                </div>
+              </form>
+            ) : (
+              <form className="mt-4 grid gap-4" onSubmit={handleAppointmentSubmit}>
+                <PanelHeading title={selectedAppointmentName} actionLabel="Clear" onAction={clearAppointmentForm} />
+
+                {selectedAppointment && (
+                  <div className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                    <span className="font-semibold">{statusLabel(selectedAppointment.status)}</span>
+                    <span className="mx-2 text-slate-300">/</span>
+                    {selectedAppointment.doctorName}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="grid gap-1 text-sm font-medium text-slate-700">
+                    Date
+                    <input
+                      type="date"
+                      value={appointmentForm.localDate}
+                      onChange={(event) => updateAppointmentForm("localDate", event.target.value)}
+                      required
+                      disabled={selectedAppointmentId != null}
+                      className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-sm font-medium text-slate-700">
+                    Starts
+                    <input
+                      type="time"
+                      value={appointmentForm.startTime}
+                      onChange={(event) => updateAppointmentForm("startTime", event.target.value)}
+                      required
+                      disabled={selectedAppointmentId != null}
+                      className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
+                    />
+                  </label>
+                </div>
+
+                <label className="grid gap-1 text-sm font-medium text-slate-700">
+                  Duration
+                  <input
+                    type="number"
+                    min={5}
+                    max={240}
+                    step={5}
+                    value={appointmentForm.durationMinutes}
+                    onChange={(event) => updateAppointmentForm("durationMinutes", Number(event.target.value))}
+                    required
+                    disabled={selectedAppointmentId != null}
+                    className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
+                  />
+                </label>
+
+                <div className="grid gap-3">
+                  <label className="grid gap-1 text-sm font-medium text-slate-700">
+                    Patient name
+                    <input
+                      value={appointmentForm.patientName}
+                      onChange={(event) => updateAppointmentForm("patientName", event.target.value)}
+                      disabled={selectedAppointmentId != null}
+                      className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-sm font-medium text-slate-700">
+                    Patient phone
+                    <input
+                      value={appointmentForm.patientPhone}
+                      onChange={(event) => updateAppointmentForm("patientPhone", event.target.value)}
+                      disabled={selectedAppointmentId != null}
+                      className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
+                    />
+                  </label>
+                </div>
+
+                <label className="grid gap-1 text-sm font-medium text-slate-700">
+                  Reason
+                  <textarea
+                    value={appointmentForm.reason}
+                    onChange={(event) => updateAppointmentForm("reason", event.target.value)}
+                    rows={3}
+                    disabled={selectedAppointmentId != null}
+                    className="resize-none rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
+                  />
+                </label>
+
+                {appointmentError && <p className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{appointmentError}</p>}
+
+                {selectedAppointmentId == null ? (
+                  <button
+                    type="submit"
+                    disabled={createAppointment.isPending || activeDoctorId == null}
+                    className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300"
+                  >
+                    Book appointment
+                  </button>
+                ) : selectedAppointment && appointmentStatusActions(selectedAppointment.status).length > 0 ? (
+                  <div className="grid gap-2">
+                    <span className="text-sm font-medium text-slate-700">Status actions</span>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {appointmentStatusActions(selectedAppointment.status).map((action) => (
+                        <button
+                          key={action.status}
+                          type="button"
+                          onClick={() => void handleAppointmentStatusChange(action.status)}
+                          disabled={updateAppointmentStatus.isPending}
+                          className={statusActionClass(action.status)}
+                        >
+                          {action.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">No status actions available.</p>
+                )}
+              </form>
+            )}
+          </div>
+
+          <div className="rounded-lg bg-white p-4 shadow-lg">
+            <h2 className="text-sm font-semibold uppercase text-slate-500">Current rules</h2>
+            <div className="mt-3 grid gap-2">
+              {(rulesQuery.data ?? []).length === 0 && <p className="text-sm text-slate-500">No schedule rules for this doctor.</p>}
+              {(rulesQuery.data ?? []).map((rule) => (
+                <button key={rule.id} type="button" onClick={() => editRule(rule)} className="rounded border border-slate-200 px-3 py-2 text-left text-sm hover:border-blue-300 hover:bg-blue-50">
+                  <span className="font-semibold text-slate-900">{rule.name}</span>
+                  <span className="ml-2 text-xs text-slate-500">{rule.recurrenceType}</span>
+                  <span className="mt-1 block text-xs text-slate-500">
+                    {timeInputValue(rule.startTime)}-{timeInputValue(rule.endTime)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+  );
+}
+
+function parseWeeklyDays(rrule: string | null): WeekdayCode[] | null {
+  if (!rrule) {
+    return null;
+  }
+
+  const byDay = rrule
+    .split(";")
+    .find((part) => part.toUpperCase().startsWith("BYDAY="))
+    ?.split("=")[1];
+
+  if (!byDay) {
+    return null;
+  }
+
+  const days = byDay.split(",").filter((day): day is WeekdayCode => WEEKDAY_OPTIONS.some((option) => option.value === day));
+  return days.length > 0 ? days : null;
+}
+
+type ToggleButtonProps = {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+};
+
+function ToggleButton({ label, checked, onChange }: ToggleButtonProps) {
+  return (
+    <label className={["inline-flex cursor-pointer items-center gap-2 rounded border px-3 py-2", checked ? "border-blue-200 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-500"].join(" ")}>
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="h-4 w-4" />
+      {label}
+    </label>
+  );
+}
+
+type PanelHeadingProps = {
+  title: string;
+  actionLabel: string;
+  onAction: () => void;
+};
+
+function PanelHeading({ title, actionLabel, onAction }: PanelHeadingProps) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <h2 className="text-lg font-semibold text-slate-950">{title}</h2>
+      <button type="button" onClick={onAction} className="rounded border border-slate-200 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50">
+        {actionLabel}
+      </button>
+    </div>
+  );
+}
+
+type ModeButtonProps = {
+  active: boolean;
+  label: string;
+  onClick: () => void;
+};
+
+function ModeButton({ active, label, onClick }: ModeButtonProps) {
+  return (
+    <button type="button" onClick={onClick} className={["rounded border px-3 py-2 font-semibold", active ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-600"].join(" ")}>
+      {label}
+    </button>
+  );
+}
+
+function statusActionClass(status: AppointmentStatus) {
+  const base = "rounded border px-3 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60";
+  if (status === "CANCELLED") {
+    return `${base} border-red-200 text-red-700 hover:bg-red-50`;
+  }
+
+  if (status === "NO_SHOW") {
+    return `${base} border-slate-300 text-slate-700 hover:bg-slate-50`;
+  }
+
+  return `${base} border-blue-200 text-blue-700 hover:bg-blue-50`;
+}
+
+type TimeWindowEditorProps = {
+  startTime: string;
+  endTime: string;
+  endsNextDay: boolean;
+  onStartChange: (value: string) => void;
+  onEndChange: (value: string) => void;
+  onEndsNextDayChange: (value: boolean) => void;
+};
+
+function TimeWindowEditor({ startTime, endTime, endsNextDay, onStartChange, onEndChange, onEndsNextDayChange }: TimeWindowEditorProps) {
+  return (
+    <div className="grid gap-3">
+      <div className="grid grid-cols-2 gap-3">
+        <label className="grid gap-1 text-sm font-medium text-slate-700">
+          Start time
+          <input type="time" value={startTime} onChange={(event) => onStartChange(event.target.value)} required className="rounded border border-slate-300 px-3 py-2" />
+        </label>
+        <label className="grid gap-1 text-sm font-medium text-slate-700">
+          End time
+          <input type="time" value={endTime} onChange={(event) => onEndChange(event.target.value)} required className="rounded border border-slate-300 px-3 py-2" />
+        </label>
+      </div>
+      <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+        <input type="checkbox" checked={endsNextDay} onChange={(event) => onEndsNextDayChange(event.target.checked)} />
+        Ends next day
+      </label>
+    </div>
+  );
+}

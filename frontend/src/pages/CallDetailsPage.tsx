@@ -1,11 +1,17 @@
 import { Link, useParams } from "react-router-dom";
 import { useCall } from "../hooks/calls/useCalls";
+import { useCallMessages } from "../hooks/calls/useCallMessages";
 import DashboardPageHeader from "../components/ui/DashboardPageHeader";
-import { ArrowIcon, CallInIcon, UserIcon, WarningIcon } from "../components/icons";
+import { ArrowIcon, CallInIcon, UserIcon } from "../components/icons";
 import InfoLabel from "../components/ui/InfoLabel";
 import InfoField from "../components/ui/InfoField";
+import type { CallMessageSpeaker } from "../types/calls/callMessage";
 
-function formatDateTime(value: string) {
+function formatDateTime(value: string | null | undefined) {
+  if (!value) {
+    return "Not available";
+  }
+
   const date = new Date(value);
 
   return date.toLocaleString("en-US", {
@@ -18,7 +24,24 @@ function formatDateTime(value: string) {
   });
 }
 
-function formatDuration(durationSeconds: number) {
+function formatTime(value: string | null | undefined) {
+  if (!value) {
+    return "";
+  }
+
+  return new Date(value).toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
+}
+
+function formatDuration(durationSeconds: number | null | undefined) {
+  if (durationSeconds == null) {
+    return "In progress";
+  }
+
   const minutes = Math.floor(durationSeconds / 60);
   const seconds = durationSeconds % 60;
 
@@ -29,19 +52,24 @@ function formatDuration(durationSeconds: number) {
   return `${minutes}m ${seconds}sec`;
 }
 
-type TranscriptMessage = {
-  id: number;
-  speakerLabel: string;
-  occurredAt: string;
-  side: "left" | "right";
-  text: string;
-};
+function speakerLabel(speaker: CallMessageSpeaker) {
+  if (speaker === "CALLER") {
+    return "Caller";
+  }
+
+  if (speaker === "AGENT") {
+    return "AI Assistant";
+  }
+
+  return "System";
+}
 
 const CallDetailsPage = () => {
   const { id } = useParams();
   const callId = Number(id);
 
   const { data: call, isLoading, isError } = useCall(callId);
+  const messagesQuery = useCallMessages(callId);
 
   if (!id || Number.isNaN(callId)) {
     return <div>Invalid call id.</div>;
@@ -56,55 +84,14 @@ const CallDetailsPage = () => {
   }
 
   const callOverview = {
-    contactName: "Anonimni",
-    phoneNumber: "+385 123 456 7890",
-    dateTime: formatDateTime(Date.now().toString()),
-    duration: formatDuration(126),
-    assignedDoctor: "Dr. Jane Doe",
-    specialization: "Cardiology",
-    statusLabel: "Completed",
-    aiConfidenceLabel: "98% AI Confidence",
+    contactName: call.callerPhone || "Unknown caller",
+    phoneNumber: call.callerPhone || "No phone number",
+    startedAt: formatDateTime(call.startedAt || call.createdAt),
+    endedAt: formatDateTime(call.endedAt),
+    duration: formatDuration(call.durationSeconds),
+    statusLabel: call.status,
   };
-
-  const transcript = {
-    messages: [
-      {
-        id: 1,
-        speakerLabel: "AI Assistant",
-        occurredAt: "10:15:02 AM",
-        side: "left",
-        text: "Hello, thank you for calling Terminko Medical. This is your AI assistant. How can I help you today?",
-      },
-      {
-        id: 2,
-        speakerLabel: "Patient",
-        occurredAt: "10:15:15 AM",
-        side: "right",
-        text: "Hi, I'm calling for Ivan Horvat. I need to book a Cardiology checkup because I've been having some chest pain lately.",
-      },
-      {
-        id: 3,
-        speakerLabel: "AI Assistant",
-        occurredAt: "10:15:30 AM",
-        side: "left",
-        text: "I'm sorry to hear about the chest pain, Ivan. Let me check the schedule for Dr. Julianne Smith. Would tomorrow at 2pm work for you?",
-      },
-      {
-        id: 4,
-        speakerLabel: "Patient",
-        occurredAt: "10:15:46 AM",
-        side: "right",
-        text: "Yes, that works perfectly. Please book it and let me know if I need to bring anything with me.",
-      },
-      {
-        id: 5,
-        speakerLabel: "AI Assistant",
-        occurredAt: "10:16:02 AM",
-        side: "left",
-        text: "Perfect. I have reserved the appointment and you will receive a confirmation message with the visit details shortly.",
-      },
-    ] satisfies TranscriptMessage[],
-  };
+  const messages = messagesQuery.data ?? [];
 
   return (
     <section className="grid gap-2 px-8">
@@ -138,15 +125,14 @@ const CallDetailsPage = () => {
 
                 <div className="flex flex-wrap items-center gap-2">
                   <InfoLabel label={callOverview.statusLabel} tone="success" />
-                  <InfoLabel label={callOverview.aiConfidenceLabel} tone="neutral" icon={<WarningIcon size={12} color="#64748b" />} />
                 </div>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <InfoField label="Date & Time" value={callOverview.dateTime} />
+                <InfoField label="Started" value={callOverview.startedAt} />
+                <InfoField label="Ended" value={callOverview.endedAt} />
                 <InfoField label="Duration" value={callOverview.duration} />
-                <InfoField label="Assigned Doctor" value={callOverview.assignedDoctor} />
-                <InfoField label="Specialization" value={callOverview.specialization} />
+                <InfoField label="Outcome" value={call.outcome || "No outcome yet"} />
               </div>
             </div>
           </div>
@@ -158,22 +144,28 @@ const CallDetailsPage = () => {
               </div>
 
               <div className="grid gap-7">
-                {transcript.messages.map((message) => (
-                  <div key={message.id} className="grid gap-2">
-                    <div
-                      className={[
-                        "max-w-[88%] rounded-[20px] px-5 py-4 text-[.85rem]  shadow-sm",
-                        message.side === "left" ? "mr-auto bg-sky-100 text-slate-700" : "ml-auto bg-stone-50 text-slate-900",
-                      ].join(" ")}
-                    >
-                      {message.text}
-                    </div>
+                {messagesQuery.isLoading ? <p className="text-sm text-slate-600">Loading transcript...</p> : null}
+                {messages.length === 0 && !messagesQuery.isLoading ? <p className="text-sm text-slate-600">No transcript messages yet.</p> : null}
+                {messages.map((message) => {
+                  const side = message.speaker === "CALLER" ? "right" : "left";
 
-                    <div className={["text-xs font-semibold uppercase tracking-wide text-slate-500", message.side === "left" ? "text-left" : "text-right"].join(" ")}>
-                      {message.speakerLabel} - {message.occurredAt}
+                  return (
+                    <div key={message.id} className="grid gap-2">
+                      <div
+                        className={[
+                          "max-w-[88%] rounded-[20px] px-5 py-4 text-[.85rem] shadow-sm",
+                          side === "left" ? "mr-auto bg-sky-100 text-slate-700" : "ml-auto bg-stone-50 text-slate-900",
+                        ].join(" ")}
+                      >
+                        {message.textContent}
+                      </div>
+
+                      <div className={["text-xs font-semibold uppercase tracking-wide text-slate-500", side === "left" ? "text-left" : "text-right"].join(" ")}>
+                        {speakerLabel(message.speaker)} - {formatTime(message.occurredAt)}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>

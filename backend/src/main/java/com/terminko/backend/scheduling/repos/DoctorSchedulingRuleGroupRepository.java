@@ -9,4 +9,5 @@ import java.util.Optional;
 public interface DoctorSchedulingRuleGroupRepository extends JpaRepository<DoctorScheduleRuleGroup, Long> {
     List<DoctorScheduleRuleGroup> findByDoctorIdOrderByName(Long doctorId);
     Optional<DoctorScheduleRuleGroup> findByIdAndDoctorId(Long id, Long doctorId);
+    Optional<DoctorScheduleRuleGroup> findByDoctorIdAndName(Long doctorId, String name);
 }
