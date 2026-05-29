@@ -48,7 +48,10 @@ const SpecializationsPage = () => {
 
   function openEditModal(specialization: Specialization) {
     setModalMode("edit");
-    setSelectedSpecialization(specialization);
+    setSelectedSpecialization({
+      ...specialization,
+      doctorsCount: doctorCountBySpecialization.get(specialization.id) ?? 0,
+    });
     setIsModalOpen(true);
   }
 
