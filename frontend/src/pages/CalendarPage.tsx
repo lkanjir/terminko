@@ -1092,7 +1092,7 @@ export default function CalendarPage() {
                   type="button"
                   onClick={closeDialog}
                   disabled={dialogBusy}
-                  className="rounded border border-salte-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                  className="rounded border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                 >
                   Cancel
                 </button>
