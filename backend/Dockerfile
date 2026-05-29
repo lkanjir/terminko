@@ -13,6 +13,10 @@ FROM eclipse-temurin:25-jre
 
 WORKDIR /app
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN groupadd --system terminko \
     && useradd --system --gid terminko --home-dir /app --no-create-home terminko
 
