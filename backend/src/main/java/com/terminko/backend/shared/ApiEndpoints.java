@@ -94,4 +94,11 @@ public final class ApiEndpoints {
 
         public static final String APPOINTMENT_STATUS = APPOINTMENT + "/status";
     }
+
+    public static final class ElevenLabs{
+        private ElevenLabs(){}
+
+        public static final String ELEVENLABS_BASE= API_BASE+ "/elevenlabs";
+        public static final String ELEVENLABS_SIGNEDURL=ELEVENLABS_BASE+"/signed-url";
+    }
 }
