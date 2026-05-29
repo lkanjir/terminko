@@ -6,6 +6,8 @@ import { ArrowIcon, CallInIcon, UserIcon } from "../components/icons";
 import InfoLabel from "../components/ui/InfoLabel";
 import InfoField from "../components/ui/InfoField";
 import type { CallMessageSpeaker } from "../types/calls/callMessage";
+import Loader from "../components/ui/Loader";
+import CouldntLoad from "../components/ui/CouldntLoad";
 
 function formatDateTime(value: string | null | undefined) {
   if (!value) {
@@ -93,6 +95,18 @@ const CallDetailsPage = () => {
   };
   const messages = messagesQuery.data ?? [];
 
+  if (messagesQuery.isLoading) {
+    return (
+      <div className="grid items-center h-full">
+        <Loader text="Loading call details..." />
+      </div>
+    );
+  }
+
+  if (messagesQuery.isError) {
+    return <CouldntLoad text="call detail data" />;
+  }
+
   return (
     <section className="grid gap-2 px-8">
       <div className="flex justify-start items-center gap-2">
@@ -144,7 +158,6 @@ const CallDetailsPage = () => {
               </div>
 
               <div className="grid gap-7">
-                {messagesQuery.isLoading ? <p className="text-sm text-slate-600">Loading transcript...</p> : null}
                 {messages.length === 0 && !messagesQuery.isLoading ? <p className="text-sm text-slate-600">No transcript messages yet.</p> : null}
                 {messages.map((message) => {
                   const side = message.speaker === "CALLER" ? "right" : "left";
@@ -152,10 +165,9 @@ const CallDetailsPage = () => {
                   return (
                     <div key={message.id} className="grid gap-2">
                       <div
-                        className={[
-                          "max-w-[88%] rounded-[20px] px-5 py-4 text-[.85rem] shadow-sm",
-                          side === "left" ? "mr-auto bg-sky-100 text-slate-700" : "ml-auto bg-stone-50 text-slate-900",
-                        ].join(" ")}
+                        className={["max-w-[88%] rounded-[20px] px-5 py-4 text-[.85rem] shadow-sm", side === "left" ? "mr-auto bg-sky-100 text-slate-700" : "ml-auto bg-stone-50 text-slate-900"].join(
+                          " ",
+                        )}
                       >
                         {message.textContent}
                       </div>
