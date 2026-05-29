@@ -7,6 +7,10 @@ export type AuthSnapshot = {
   userName: string | null;
 };
 
+export type LoginOptions = {
+  redirectUri?: string;
+};
+
 const keycloakConfig = {
   url: import.meta.env.VITE_KEYCLOAK_URL as string | undefined,
   realm: import.meta.env.VITE_KEYCLOAK_REALM as string | undefined,
@@ -14,8 +18,9 @@ const keycloakConfig = {
 };
 
 let keycloak: Keycloak | null = null;
+let isRedirectingToLogin = false;
 
-function isConfigured() {
+export function isAuthConfigured() {
   return Boolean(keycloakConfig.url && keycloakConfig.realm && keycloakConfig.clientId);
 }
 
@@ -38,12 +43,12 @@ function getStringClaim(tokenParsed: KeycloakTokenParsed, key: string) {
 }
 
 export function getAuthSnapshot(): AuthSnapshot {
-  if (!isConfigured()) {
+  if (!isAuthConfigured()) {
     return {
       isConfigured: false,
-      isAuthenticated: true,
+      isAuthenticated: import.meta.env.DEV,
       token: null,
-      userName: "local user",
+      userName: import.meta.env.DEV ? "local user" : null,
     };
   }
 
@@ -56,7 +61,7 @@ export function getAuthSnapshot(): AuthSnapshot {
 }
 
 export async function initializeAuth(): Promise<AuthSnapshot> {
-  if (!isConfigured()) {
+  if (!isAuthConfigured()) {
     return getAuthSnapshot();
   }
 
@@ -69,19 +74,22 @@ export async function initializeAuth(): Promise<AuthSnapshot> {
   await keycloak.init({
     onLoad: "check-sso",
     pkceMethod: "S256",
+    checkLoginIframe: false,
     silentCheckSsoRedirectUri: `${window.location.origin}/silent-check-sso.html`,
   });
 
   return getAuthSnapshot();
 }
 
-export async function login() {
+export async function login(options: LoginOptions = {}) {
   if (!keycloak) {
     return;
   }
 
+  isRedirectingToLogin = true;
+
   await keycloak.login({
-    redirectUri: window.location.origin,
+    redirectUri: options.redirectUri ?? window.location.origin,
   });
 }
 
@@ -102,4 +110,14 @@ export async function getAccessToken() {
 
   await keycloak.updateToken(30);
   return keycloak.token ?? null;
+}
+
+export async function loginFromCurrentPage() {
+  if (!isAuthConfigured() || isRedirectingToLogin) {
+    return;
+  }
+
+  await login({
+    redirectUri: window.location.href,
+  });
 }
