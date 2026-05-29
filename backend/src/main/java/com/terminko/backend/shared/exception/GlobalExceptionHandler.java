@@ -18,6 +18,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
@@ -163,6 +164,24 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ApiErrorResponse> handleResponseStatus(ResponseStatusException ex, HttpServletRequest request) {
+        var statusCode = ex.getStatusCode();
+        var status = HttpStatus.resolve(statusCode.value());
+        var error = status == null ? "HTTP " + statusCode.value() : status.getReasonPhrase();
+        var message = ex.getReason() == null ? error : ex.getReason();
+
+        var response = new ApiErrorResponse(
+                LocalDateTime.now(),
+                statusCode.value(),
+                error,
+                message,
+                request.getRequestURI(),
+                null
+        );
+
+        return ResponseEntity.status(statusCode).body(response);
+    }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleUnexpected(Exception ex, HttpServletRequest request) {
