@@ -19,15 +19,7 @@ import type { Appointment, AppointmentStatus } from "../types/scheduling/appoint
 import type { DoctorScheduleRule } from "../types/scheduling/doctorScheduleRule";
 import type { ScheduleOverride, ScheduleOverrideMode } from "../types/scheduling/scheduleOverride";
 import type { TimeWindow } from "../types/scheduling/timeWindow";
-import {
-  emptyRuleFormValues,
-  buildRulePayload,
-  resolveRuleDates,
-  WEEKDAY_OPTIONS,
-  weekdayForDate,
-  type RuleFormValues,
-  type WeekdayCode,
-} from "../features/calendar/calendarForms";
+import { emptyRuleFormValues, buildRulePayload, resolveRuleDates, WEEKDAY_OPTIONS, weekdayForDate, type RuleFormValues, type WeekdayCode } from "../features/calendar/calendarForms";
 import {
   mapAppointmentsToEvents,
   mapAvailabilityToEvents,
@@ -47,6 +39,7 @@ import {
   validateAppointmentForm,
   type AppointmentFormValues,
 } from "../features/calendar/appointmentForms";
+import Modal from "../components/ui/Modal";
 
 const DEFAULT_ZONE = "Europe/Zagreb";
 
@@ -69,6 +62,11 @@ type OverrideFormValues = {
 type ApiErrorResponse = {
   message?: string;
 };
+
+type DialogState =
+  | null
+  | { type: "alert"; title: string; message: string; confirmLabel?: string }
+  | { type: "confirm"; title: string; message: string; confirmLabel?: string; confirmButtonClassName?: string; onConfirm: () => void | Promise<void> };
 
 function todayInZone(zone: string) {
   return DateTime.now().setZone(zone).toISODate() ?? DateTime.now().toFormat("yyyy-MM-dd");
@@ -130,6 +128,9 @@ export default function CalendarPage() {
   const [appointmentError, setAppointmentError] = useState<string | null>(null);
   const [newGroupName, setNewGroupName] = useState("");
 
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const [dialogBusy, setDialogBusy] = useState(false);
+
   const ruleGroupsQuery = useRuleGroups(activeDoctorId);
   const rulesQuery = useRules(activeDoctorId);
   const overridesQuery = useOverrides(activeDoctorId, visibleRange?.fromDate ?? null, visibleRange?.toDate ?? null);
@@ -170,11 +171,7 @@ export default function CalendarPage() {
     ...(draftAppointmentActive && inspectorTab === "appointment" && selectedAppointmentId == null ? mapDraftAppointmentToEvents(appointmentForm, doctorZone) : []),
   ];
 
-  const loadingCalendar =
-    rulesQuery.isLoading ||
-    overridesQuery.isLoading ||
-    appointmentsQuery.isLoading ||
-    (showAvailability && availabilityQuery.isLoading);
+  const loadingCalendar = rulesQuery.isLoading || overridesQuery.isLoading || appointmentsQuery.isLoading || (showAvailability && availabilityQuery.isLoading);
 
   function handleDoctorChange(event: ChangeEvent<HTMLSelectElement>) {
     const value = event.target.value;
@@ -246,9 +243,7 @@ export default function CalendarPage() {
     const start = DateTime.fromJSDate(arg.start).setZone(doctorZone);
     const end = DateTime.fromJSDate(arg.end).setZone(doctorZone);
     const localDate = start.toISODate() ?? currentDate;
-    const durationMinutes = arg.allDay
-      ? doctor?.defaultAppointmentMinutes ?? 30
-      : durationFromSelection(start, end, doctor?.defaultAppointmentMinutes ?? 30);
+    const durationMinutes = arg.allDay ? (doctor?.defaultAppointmentMinutes ?? 30) : durationFromSelection(start, end, doctor?.defaultAppointmentMinutes ?? 30);
 
     setSelectedAppointmentId(null);
     setSelectedAppointmentSnapshot(null);
@@ -352,7 +347,7 @@ export default function CalendarPage() {
     setAppointmentForm({
       localDate: startsAt.toISODate() ?? appointment.localDate,
       startTime: startsAt.toFormat("HH:mm"),
-      durationMinutes: Number.isFinite(durationMinutes) && durationMinutes > 0 ? durationMinutes : doctor?.defaultAppointmentMinutes ?? 30,
+      durationMinutes: Number.isFinite(durationMinutes) && durationMinutes > 0 ? durationMinutes : (doctor?.defaultAppointmentMinutes ?? 30),
       patientName: appointment.patientName ?? "",
       patientPhone: appointment.patientPhone ?? "",
       reason: appointment.reason ?? "",
@@ -372,10 +367,7 @@ export default function CalendarPage() {
         ...prev,
         recurrenceType,
         dates: recurrenceType === "DATES" && hasDefaultDate ? [] : prev.dates,
-        weekdays:
-          recurrenceType === "RRULE" && prev.weekdays.length === 0
-            ? [weekdayForDate(prev.dtstartDate, doctorZone)]
-            : prev.weekdays,
+        weekdays: recurrenceType === "RRULE" && prev.weekdays.length === 0 ? [weekdayForDate(prev.dtstartDate, doctorZone)] : prev.weekdays,
       };
     });
   }
@@ -415,13 +407,13 @@ export default function CalendarPage() {
     }
 
     if (ruleForm.recurrenceType === "RRULE" && ruleForm.weekdays.length === 0) {
-      window.alert("Select at least one weekday.");
+      openAlertDialog("Invalid rule", "Select ar least one weekday.");
       return;
     }
 
     const dates = ruleForm.recurrenceType === "DATES" ? resolveRuleDates(ruleForm) : [];
     if (ruleForm.recurrenceType === "DATES" && dates.length === 0) {
-      window.alert("Set a valid date range or add at least one explicit date.");
+      openAlertDialog("Invalid rule", "Set a valid date range or add at least one explicit date.");
       return;
     }
 
@@ -437,13 +429,22 @@ export default function CalendarPage() {
   }
 
   async function handleDeleteRule() {
-    if (editingRuleId == null || !window.confirm("Delete this schedule rule?")) {
+    if (editingRuleId == null) {
       return;
     }
 
-    await deleteRule.mutateAsync(editingRuleId);
-    setDraftRuleActive(false);
-    clearRuleForm();
+    openConfirmDialog({
+      type: "confirm",
+      title: "Delete rule",
+      message: "Delete this schedule rule?",
+      confirmLabel: "Delete",
+      confirmButtonClassName: "rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:bg-slate-300",
+      onConfirm: async () => {
+        await deleteRule.mutateAsync(editingRuleId);
+        setDraftRuleActive(false);
+        clearRuleForm();
+      },
+    });
   }
 
   async function handleCreateGroup() {
@@ -527,13 +528,22 @@ export default function CalendarPage() {
   }
 
   async function handleDeleteOverride() {
-    if (!overrideForm.localDate || !window.confirm("Remove this override?")) {
+    if (!overrideForm.localDate) {
       return;
     }
 
-    await deleteOverride.mutateAsync(overrideForm.localDate);
-    setSelectedOverrideId(null);
-    setOverrideForm(defaultOverrideForm(overrideForm.localDate));
+    openConfirmDialog({
+      type: "confirm",
+      title: "Remove override",
+      message: "Remove this override?",
+      confirmLabel: "Remove",
+      confirmButtonClassName: "rounded bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 disabled:bg-slate-300",
+      onConfirm: async () => {
+        await deleteOverride.mutateAsync(overrideForm.localDate);
+        setSelectedOverrideId(null);
+        setOverrideForm(defaultOverrideForm(overrideForm.localDate));
+      },
+    });
   }
 
   async function handleAppointmentSubmit(event: FormEvent<HTMLFormElement>) {
@@ -581,6 +591,43 @@ export default function CalendarPage() {
     setDraftAppointmentActive(false);
     setAppointmentError(null);
     setAppointmentForm(emptyAppointmentFormValues(currentDate, doctor?.defaultAppointmentMinutes ?? 30));
+  }
+
+  function closeDialog() {
+    if (dialogBusy) {
+      return;
+    }
+    setDialog(null);
+  }
+
+  function openAlertDialog(title: string, message: string, confirmLabel = "OK") {
+    setDialog({
+      type: "alert",
+      title,
+      message,
+      confirmLabel,
+    });
+  }
+
+  function openConfirmDialog(options: Exclude<DialogState, null | { type: "alert"; title: string; message: string; confirmLabel?: string }>) {
+    setDialog(options);
+  }
+
+  async function handleDialogConfirm() {
+    if (dialog == null) {
+      return;
+    }
+    if (dialog.type === "alert") {
+      closeDialog();
+      return;
+    }
+    try {
+      setDialogBusy(true);
+      await dialog.onConfirm();
+      setDialog(null);
+    } finally {
+      setDialogBusy(false);
+    }
   }
 
   const selectedRuleName = editingRuleId == null ? "New schedule rule" : "Edit schedule rule";
@@ -635,9 +682,7 @@ export default function CalendarPage() {
               <ToggleButton label="Availability" checked={showAvailability} onChange={setShowAvailability} />
             </div>
 
-            <div className="text-sm text-slate-500">
-              {loadingCalendar ? "Loading calendar..." : visibleRange ? `${visibleRange.fromDate} to ${visibleRange.toDate}` : "Waiting for calendar range"}
-            </div>
+            <div className="text-sm text-slate-500">{loadingCalendar ? "Loading calendar..." : visibleRange ? `${visibleRange.fromDate} to ${visibleRange.toDate}` : "Waiting for calendar range"}</div>
           </div>
 
           <FullCalendar
@@ -714,12 +759,7 @@ export default function CalendarPage() {
                   </label>
 
                   <div className="grid grid-cols-[1fr_auto] gap-2">
-                    <input
-                      value={newGroupName}
-                      onChange={(event) => setNewGroupName(event.target.value)}
-                      placeholder="New group"
-                      className="rounded border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    <input value={newGroupName} onChange={(event) => setNewGroupName(event.target.value)} placeholder="New group" className="rounded border border-slate-300 px-3 py-2 text-sm" />
                     <button type="button" onClick={() => void handleCreateGroup()} className="rounded bg-slate-800 px-3 py-2 text-sm font-semibold text-white">
                       Add
                     </button>
@@ -734,7 +774,13 @@ export default function CalendarPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <label className="grid gap-1 text-sm font-medium text-slate-700">
                     Starts
-                    <input type="date" value={ruleForm.dtstartDate} onChange={(event) => updateRuleForm("dtstartDate", event.target.value)} required className="rounded border border-slate-300 px-3 py-2" />
+                    <input
+                      type="date"
+                      value={ruleForm.dtstartDate}
+                      onChange={(event) => updateRuleForm("dtstartDate", event.target.value)}
+                      required
+                      className="rounded border border-slate-300 px-3 py-2"
+                    />
                   </label>
                   <label className="grid gap-1 text-sm font-medium text-slate-700">
                     Ends
@@ -790,7 +836,11 @@ export default function CalendarPage() {
                 />
 
                 <div className="grid grid-cols-[1fr_auto] gap-2">
-                  <button type="submit" disabled={createRule.isPending || updateRule.isPending || activeDoctorId == null} className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300">
+                  <button
+                    type="submit"
+                    disabled={createRule.isPending || updateRule.isPending || activeDoctorId == null}
+                    className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300"
+                  >
                     {editingRuleId == null ? "Create rule" : "Save rule"}
                   </button>
                   {editingRuleId != null && (
@@ -813,17 +863,35 @@ export default function CalendarPage() {
                   <div className="grid grid-cols-2 gap-3">
                     <label className="grid gap-1 text-sm font-medium text-slate-700">
                       From
-                      <input type="date" value={overrideForm.fromDate} onChange={(event) => updateOverrideForm("fromDate", event.target.value)} required className="rounded border border-slate-300 px-3 py-2" />
+                      <input
+                        type="date"
+                        value={overrideForm.fromDate}
+                        onChange={(event) => updateOverrideForm("fromDate", event.target.value)}
+                        required
+                        className="rounded border border-slate-300 px-3 py-2"
+                      />
                     </label>
                     <label className="grid gap-1 text-sm font-medium text-slate-700">
                       To
-                      <input type="date" value={overrideForm.toDate} onChange={(event) => updateOverrideForm("toDate", event.target.value)} required className="rounded border border-slate-300 px-3 py-2" />
+                      <input
+                        type="date"
+                        value={overrideForm.toDate}
+                        onChange={(event) => updateOverrideForm("toDate", event.target.value)}
+                        required
+                        className="rounded border border-slate-300 px-3 py-2"
+                      />
                     </label>
                   </div>
                 ) : (
                   <label className="grid gap-1 text-sm font-medium text-slate-700">
                     Date
-                    <input type="date" value={overrideForm.localDate} onChange={(event) => updateOverrideForm("localDate", event.target.value)} required className="rounded border border-slate-300 px-3 py-2" />
+                    <input
+                      type="date"
+                      value={overrideForm.localDate}
+                      onChange={(event) => updateOverrideForm("localDate", event.target.value)}
+                      required
+                      className="rounded border border-slate-300 px-3 py-2"
+                    />
                   </label>
                 )}
 
@@ -869,7 +937,11 @@ export default function CalendarPage() {
                 )}
 
                 <div className="grid grid-cols-[1fr_auto] gap-2">
-                  <button type="submit" disabled={updateOverride.isPending || updateOverrideRange.isPending || activeDoctorId == null} className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300">
+                  <button
+                    type="submit"
+                    disabled={updateOverride.isPending || updateOverrideRange.isPending || activeDoctorId == null}
+                    className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300"
+                  >
                     Save override
                   </button>
                   {!overrideForm.applyRange && selectedOverrideId != null && (
@@ -1014,6 +1086,39 @@ export default function CalendarPage() {
           </div>
         </aside>
       </div>
+
+      <Modal isOpen={dialog != null} onClose={dialogBusy ? () => {} : closeDialog} title={dialog?.title ?? ""}>
+        {dialog && (
+          <div className="grid gap-4 pt-4">
+            <p className="text-sm text-slate-700">{dialog.message}</p>
+
+            <div className="flex justify-end gap-2">
+              {dialog.type === "confirm" && (
+                <button
+                  type="button"
+                  onClick={closeDialog}
+                  disabled={dialogBusy}
+                  className="rounded border border-salte-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                >
+                  Cancel
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void handleDialogConfirm()}
+                disabled={dialogBusy}
+                className={
+                  dialog.type === "confirm"
+                    ? (dialog.confirmButtonClassName ?? "rounded bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:bg-slate-300")
+                    : "rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300"
+                }
+              >
+                {dialogBusy ? "Working..." : (dialog.confirmLabel ?? "OK")}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </section>
   );
 }
@@ -1044,7 +1149,11 @@ type ToggleButtonProps = {
 
 function ToggleButton({ label, checked, onChange }: ToggleButtonProps) {
   return (
-    <label className={["inline-flex cursor-pointer items-center gap-2 rounded border px-3 py-2", checked ? "border-blue-200 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-500"].join(" ")}>
+    <label
+      className={["inline-flex cursor-pointer items-center gap-2 rounded border px-3 py-2", checked ? "border-blue-200 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-500"].join(
+        " ",
+      )}
+    >
       <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="h-4 w-4" />
       {label}
     </label>
@@ -1076,7 +1185,11 @@ type ModeButtonProps = {
 
 function ModeButton({ active, label, onClick }: ModeButtonProps) {
   return (
-    <button type="button" onClick={onClick} className={["rounded border px-3 py-2 font-semibold", active ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-600"].join(" ")}>
+    <button
+      type="button"
+      onClick={onClick}
+      className={["rounded border px-3 py-2 font-semibold", active ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-600"].join(" ")}
+    >
       {label}
     </button>
   );
