@@ -10,6 +10,7 @@ import { useCreateDoctor, useDeleteDoctor, useDoctors, useUpdateDoctor } from ".
 import { useSpecializations } from "../hooks/useSpecializations";
 import type { Doctor } from "../types/doctor";
 import Loader from "../components/ui/Loader";
+import CouldntLoad from "../components/ui/CouldntLoad";
 
 const DoctorsPage = () => {
   const doctorsQuery = useDoctors();
@@ -147,9 +148,13 @@ const DoctorsPage = () => {
   if (doctorsQuery.isLoading) {
     return (
       <div className="grid items-center h-full">
-        <Loader text="Loading doctors..." />
+        <Loader text="Loading doctor data..." />
       </div>
     );
+  }
+
+  if (doctorsQuery.isError) {
+    return <CouldntLoad text="doctor data" />;
   }
 
   return (
@@ -163,17 +168,10 @@ const DoctorsPage = () => {
           </button>
         }
       />
-      {doctorsQuery.isError ? (
-        <div className="grid items-center h-full">
-          <p className="text-lg text-center text-red-700">Could not load doctors.</p>
-        </div>
-      ) : (
-        <>
-          <DashboardCardsSection cards={cardData} />
 
-          <DataTable data={doctors} columns={doctorColumns} getRowKey={(doctor) => doctor.id} tableMinWidthClassName="min-w-[1120px]" />
-        </>
-      )}
+      <DashboardCardsSection cards={cardData} />
+
+      <DataTable data={doctors} columns={doctorColumns} getRowKey={(doctor) => doctor.id} tableMinWidthClassName="min-w-[1120px]" />
 
       <Modal isOpen={isModalOpen} onClose={closeModal} title={modalMode === "create" ? "Add Doctor" : "Edit Doctor"}>
         <DoctorsForm

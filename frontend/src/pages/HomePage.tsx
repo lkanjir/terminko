@@ -9,6 +9,7 @@ import { useSpecializationCount } from "../hooks/useSpecializations";
 import { useAverageCallDuration, useCallCount, useCalls } from "../hooks/calls/useCalls";
 import type { Call } from "../types/calls/call";
 import Loader from "../components/ui/Loader";
+import CouldntLoad from "../components/ui/CouldntLoad";
 
 function getDurationFormat(duration: number | null | undefined) {
   if (duration == null) {
@@ -113,9 +114,13 @@ const HomePage = () => {
   if (callsQuery.isLoading) {
     return (
       <div className="grid items-center h-full">
-        <Loader text="Loading recent calls..." />
+        <Loader text="Loading main dashboard..." />
       </div>
     );
+  }
+
+  if (callsQuery.isError) {
+    return <CouldntLoad text="main dashboard" />;
   }
 
   return (
