@@ -63,3 +63,4 @@ dist-ssr
 
 *.md
 /api-client
+*.zip
