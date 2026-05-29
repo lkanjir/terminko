@@ -1,4 +1,5 @@
 import errorImg from "../../assets/images/couldntLoad.png";
+import { ReloadIcon, UserSupportIcon } from "../icons";
 const CouldntLoad = ({ text = "data" }) => {
   return (
     <div className="grid h-full place-items-center px-6">
@@ -16,10 +17,12 @@ const CouldntLoad = ({ text = "data" }) => {
             className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-full bg-neutral-600 px-7 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-neutral-700 active:scale-95"
             onClick={() => window.location.reload()}
           >
+            <ReloadIcon size={24} color="#e0e7ff" />
             Try again
           </button>
 
           <button className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-full border border-neutral-300 bg-white px-7 py-3 text-sm font-medium text-neutral-700 transition hover:bg-neutral-50 active:scale-95">
+            <UserSupportIcon size={24} color="#525252" />
             Contact support
           </button>
         </div>
