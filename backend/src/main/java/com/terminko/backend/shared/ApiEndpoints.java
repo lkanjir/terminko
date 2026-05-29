@@ -100,5 +100,8 @@ public final class ApiEndpoints {
 
         public static final String ELEVENLABS_BASE= API_BASE+ "/elevenlabs";
         public static final String ELEVENLABS_SIGNEDURL=ELEVENLABS_BASE+"/signed-url";
+        public static final String AGENT_BASE=API_BASE+"/agent";
+
+
     }
 }
