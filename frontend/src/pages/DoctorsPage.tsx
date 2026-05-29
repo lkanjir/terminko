@@ -9,6 +9,7 @@ import DataTable, { type DataTableColumn } from "../components/ui/DataTable";
 import { useCreateDoctor, useDeleteDoctor, useDoctors, useUpdateDoctor } from "../hooks/useDoctors";
 import { useSpecializations } from "../hooks/useSpecializations";
 import type { Doctor } from "../types/doctor";
+import Loader from "../components/ui/Loader";
 
 const DoctorsPage = () => {
   const doctorsQuery = useDoctors();
@@ -143,6 +144,14 @@ const DoctorsPage = () => {
     },
   ];
 
+  if (doctorsQuery.isLoading) {
+    return (
+      <div className="grid items-center h-full">
+        <Loader text="Loading doctors..." />
+      </div>
+    );
+  }
+
   return (
     <section className="grid gap-8 px-8 items-center">
       <DashboardPageHeader
@@ -154,16 +163,26 @@ const DoctorsPage = () => {
           </button>
         }
       />
+      {doctorsQuery.isError ? (
+        <div className="grid items-center h-full">
+          <p className="text-lg text-center text-red-700">Could not load doctors.</p>
+        </div>
+      ) : (
+        <>
+          <DashboardCardsSection cards={cardData} />
 
-      <DashboardCardsSection cards={cardData} />
-
-      {doctorsQuery.isLoading ? <p className="text-sm text-slate-600">Loading doctors...</p> : null}
-      {doctorsQuery.isError ? <p className="text-sm text-red-700">Could not load doctors.</p> : null}
-
-      <DataTable data={doctors} columns={doctorColumns} getRowKey={(doctor) => doctor.id} tableMinWidthClassName="min-w-[1120px]" />
+          <DataTable data={doctors} columns={doctorColumns} getRowKey={(doctor) => doctor.id} tableMinWidthClassName="min-w-[1120px]" />
+        </>
+      )}
 
       <Modal isOpen={isModalOpen} onClose={closeModal} title={modalMode === "create" ? "Add Doctor" : "Edit Doctor"}>
-        <DoctorsForm mode={modalMode} initialData={selectedDoctor} specializationOptions={specializations} onSubmit={modalMode === "create" ? (data) => void handleCreate(data) : (data) => void handleUpdate(data)} onCancel={closeModal} />
+        <DoctorsForm
+          mode={modalMode}
+          initialData={selectedDoctor}
+          specializationOptions={specializations}
+          onSubmit={modalMode === "create" ? (data) => void handleCreate(data) : (data) => void handleUpdate(data)}
+          onCancel={closeModal}
+        />
       </Modal>
     </section>
   );

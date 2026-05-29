@@ -9,6 +9,7 @@ import DataTable, { type DataTableColumn } from "../components/ui/DataTable";
 import { useDoctors } from "../hooks/useDoctors";
 import { useCreateSpecialization, useDeleteSpecialization, useSpecializations, useUpdateSpecialization } from "../hooks/useSpecializations";
 import type { Specialization } from "../types/specialization";
+import Loader from "../components/ui/Loader";
 
 const SpecializationsPage = () => {
   const specializationsQuery = useSpecializations();
@@ -128,6 +129,14 @@ const SpecializationsPage = () => {
     },
   ];
 
+  if (specializationsQuery.isLoading) {
+    return (
+      <div className="grid items-center h-full">
+        <Loader text="Loading specializations..." />
+      </div>
+    );
+  }
+
   return (
     <section className="grid gap-8 px-8 items-center">
       <DashboardPageHeader
@@ -140,15 +149,24 @@ const SpecializationsPage = () => {
         }
       />
 
-      <DashboardCardsSection cards={cardData} />
-
-      {specializationsQuery.isLoading ? <p className="text-sm text-slate-600">Loading specializations...</p> : null}
-      {specializationsQuery.isError ? <p className="text-sm text-red-700">Could not load specializations.</p> : null}
-
-      <DataTable data={specializations} columns={specializationColumns} getRowKey={(specialization) => specialization.id} />
+      {specializationsQuery.isError ? (
+        <div className="grid items-center h-full">
+          <p className="text-lg text-center text-red-700">Could not load specializations.</p>
+        </div>
+      ) : (
+        <>
+          <DashboardCardsSection cards={cardData} />
+          <DataTable data={specializations} columns={specializationColumns} getRowKey={(specialization) => specialization.id} />
+        </>
+      )}
 
       <Modal isOpen={isModalOpen} onClose={closeModal} title={modalMode === "create" ? "Add Specialization" : "Edit Specialization"}>
-        <SpecializationForm mode={modalMode} initialData={selectedSpecialization} onSubmit={modalMode === "create" ? (data) => void handleCreate(data) : (data) => void handleUpdate(data)} onCancel={closeModal} />
+        <SpecializationForm
+          mode={modalMode}
+          initialData={selectedSpecialization}
+          onSubmit={modalMode === "create" ? (data) => void handleCreate(data) : (data) => void handleUpdate(data)}
+          onCancel={closeModal}
+        />
       </Modal>
     </section>
   );

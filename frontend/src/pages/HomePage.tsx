@@ -8,6 +8,7 @@ import { useDoctorCount } from "../hooks/useDoctors";
 import { useSpecializationCount } from "../hooks/useSpecializations";
 import { useAverageCallDuration, useCallCount, useCalls } from "../hooks/calls/useCalls";
 import type { Call } from "../types/calls/call";
+import Loader from "../components/ui/Loader";
 
 function getDurationFormat(duration: number | null | undefined) {
   if (duration == null) {
@@ -109,16 +110,29 @@ const HomePage = () => {
     { title: "Average duration", value: getDurationFormat(averageDuration), icon: <TimeDecreseIcon color="#f54900" />, colorBg: "#ffedd4" },
   ];
 
+  if (callsQuery.isLoading) {
+    return (
+      <div className="grid items-center h-full">
+        <Loader text="Loading recent calls..." />
+      </div>
+    );
+  }
+
   return (
     <section className="grid gap-8 px-8 items-center">
       <DashboardPageHeader title="Admin Dashboard" />
 
       <DashboardCardsSection cards={cardData} />
 
-      {callsQuery.isLoading ? <p className="text-sm text-slate-600">Loading calls...</p> : null}
-      {callsQuery.isError ? <p className="text-sm text-red-700">Could not load calls.</p> : null}
-
-      <DataTable data={calls} columns={callColumns} getRowKey={(call) => call.id} tableMinWidthClassName="min-w-[980px]" emptyRowHeightClassName="h-[24px]" />
+      {callsQuery.isError ? (
+        <div className="grid items-center h-full">
+          <p className="text-lg text-center text-red-700">Could not load recet calls.</p>
+        </div>
+      ) : (
+        <>
+          <DataTable data={calls} columns={callColumns} getRowKey={(call) => call.id} tableMinWidthClassName="min-w-[980px]" emptyRowHeightClassName="h-[24px]" />
+        </>
+      )}
     </section>
   );
 };
