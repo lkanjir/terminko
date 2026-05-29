@@ -67,6 +67,15 @@ public final class ApiEndpoints {
         public static final String GET_ON_LEAVE_COUNT = GET_COUNT + "/on-leave";
     }
 
+    public static final class Voice {
+        private Voice() {
+        }
+
+        public static final String BASE = API_BASE + "/voice";
+
+        public static final String DOCTORS = BASE + "/doctors";
+    }
+
     public static final class Scheduling{
         private Scheduling() {}
 
