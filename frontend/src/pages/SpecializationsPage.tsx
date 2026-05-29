@@ -10,6 +10,7 @@ import { useDoctors } from "../hooks/useDoctors";
 import { useCreateSpecialization, useDeleteSpecialization, useSpecializations, useUpdateSpecialization } from "../hooks/useSpecializations";
 import type { Specialization } from "../types/specialization";
 import Loader from "../components/ui/Loader";
+import CouldntLoad from "../components/ui/CouldntLoad";
 
 const SpecializationsPage = () => {
   const specializationsQuery = useSpecializations();
@@ -137,6 +138,10 @@ const SpecializationsPage = () => {
     );
   }
 
+  if (specializationsQuery.isError) {
+    return <CouldntLoad text="specialization data" />;
+  }
+
   return (
     <section className="grid gap-8 px-8 items-center">
       <DashboardPageHeader
@@ -149,16 +154,9 @@ const SpecializationsPage = () => {
         }
       />
 
-      {specializationsQuery.isError ? (
-        <div className="grid items-center h-full">
-          <p className="text-lg text-center text-red-700">Could not load specializations.</p>
-        </div>
-      ) : (
-        <>
-          <DashboardCardsSection cards={cardData} />
-          <DataTable data={specializations} columns={specializationColumns} getRowKey={(specialization) => specialization.id} />
-        </>
-      )}
+      <DashboardCardsSection cards={cardData} />
+
+      <DataTable data={specializations} columns={specializationColumns} getRowKey={(specialization) => specialization.id} />
 
       <Modal isOpen={isModalOpen} onClose={closeModal} title={modalMode === "create" ? "Add Specialization" : "Edit Specialization"}>
         <SpecializationForm

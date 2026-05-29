@@ -7,6 +7,7 @@ import InfoLabel from "../components/ui/InfoLabel";
 import InfoField from "../components/ui/InfoField";
 import type { CallMessageSpeaker } from "../types/calls/callMessage";
 import Loader from "../components/ui/Loader";
+import CouldntLoad from "../components/ui/CouldntLoad";
 
 function formatDateTime(value: string | null | undefined) {
   if (!value) {
@@ -100,6 +101,10 @@ const CallDetailsPage = () => {
         <Loader text="Loading call details..." />
       </div>
     );
+  }
+
+  if (messagesQuery.isError) {
+    return <CouldntLoad text="call detail data" />;
   }
 
   return (
