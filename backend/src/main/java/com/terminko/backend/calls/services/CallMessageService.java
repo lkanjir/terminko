@@ -102,6 +102,10 @@ public class CallMessageService {
     }
 
     private static CallMessageSpeaker toSpeaker(String role) {
+        if (!hasText(role)) {
+            return CallMessageSpeaker.SYSTEM;
+        }
+
         return switch (role.trim().toLowerCase()) {
             case "agent" -> CallMessageSpeaker.AGENT;
             case "user" -> CallMessageSpeaker.CALLER;

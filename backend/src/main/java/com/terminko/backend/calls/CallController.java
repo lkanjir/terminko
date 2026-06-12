@@ -45,7 +45,7 @@ public class CallController {
             @Valid @RequestBody ElevenLabsPostCallWebhookRequest request
     ){
         var response = callMessageService.completeCallWithElevenLabsWebhook(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping(ApiEndpoints.Calls.GET_MESSAGES)
