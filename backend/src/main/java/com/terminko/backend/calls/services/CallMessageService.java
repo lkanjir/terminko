@@ -4,8 +4,11 @@ import com.terminko.backend.calls.dtos.CallMessageResponse;
 import com.terminko.backend.calls.dtos.CallResponse;
 import com.terminko.backend.calls.dtos.CallTranscriptCompleteRequest;
 import com.terminko.backend.calls.dtos.CallTranscriptCompleteResponse;
+import com.terminko.backend.calls.dtos.ElevenLabsPostCallWebhookRequest;
+import com.terminko.backend.calls.dtos.TranscriptMessageRequest;
 import com.terminko.backend.calls.entity.Call;
 import com.terminko.backend.calls.entity.CallMessage;
+import com.terminko.backend.calls.entity.CallMessageSpeaker;
 import com.terminko.backend.calls.entity.CallStatus;
 import com.terminko.backend.calls.repos.CallMessageRepository;
 import com.terminko.backend.calls.repos.CallRepository;
@@ -43,12 +46,71 @@ public class CallMessageService {
     }
 
     @Transactional
-    public CallTranscriptCompleteResponse completeCallWithTranscript(CallTranscriptCompleteRequest request) {
-        var conversationId = request.elevenLabsConversationId().trim();
+    public CallTranscriptCompleteResponse completeCallWithElevenLabsWebhook(ElevenLabsPostCallWebhookRequest request) {
+        if (!"post_call_transcription".equals(request.type())) {
+            throw new BusinessValidationException("Unsupported ElevenLabs webhook type: " + request.type());
+        }
+
+        var data = request.data();
+        var conversationId = data.conversationId().trim();
         var call = callRepository.findByElevenLabsConversationIdForUpdate(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Call not found: " + conversationId));
 
-        return completeCallWithTranscript(call, request);
+        return completeCallWithTranscript(call, toCompleteRequest(call, request));
+    }
+
+    private CallTranscriptCompleteRequest toCompleteRequest(Call call, ElevenLabsPostCallWebhookRequest request) {
+        var data = request.data();
+        var endedAt = OffsetDateTime.now();
+        var durationSeconds = data.metadata() != null && data.metadata().callDurationSecs() != null
+                ? data.metadata().callDurationSecs()
+                : Math.max(1, (int) java.time.Duration.between(call.getStartedAt(), endedAt).toSeconds());
+        var summary = data.analysis() != null && hasText(data.analysis().transcriptSummary())
+                ? data.analysis().transcriptSummary().trim()
+                : "No summary provided";
+        var outcome = data.analysis() != null && hasText(data.analysis().callSuccessful())
+                ? data.analysis().callSuccessful().trim()
+                : "unknown";
+        var transcript = data.transcript()
+                .stream()
+                .filter(turn -> hasText(turn.message()))
+                .map(turn -> new TranscriptMessageRequest(
+                        toSpeaker(turn.role()),
+                        turn.message().trim(),
+                        toOccurredAt(call, turn.timeInCallSecs())
+                ))
+                .toList();
+        if (transcript.isEmpty()) {
+            throw new BusinessValidationException("Transcript cannot be empty");
+        }
+
+        return new CallTranscriptCompleteRequest(
+                endedAt,
+                durationSeconds,
+                summary,
+                outcome,
+                transcript
+        );
+    }
+
+    private static OffsetDateTime toOccurredAt(Call call, Integer timeInCallSecs) {
+        if (call.getStartedAt() == null || timeInCallSecs == null || timeInCallSecs < 0) {
+            return null;
+        }
+
+        return call.getStartedAt().plusSeconds(timeInCallSecs);
+    }
+
+    private static CallMessageSpeaker toSpeaker(String role) {
+        return switch (role.trim().toLowerCase()) {
+            case "agent" -> CallMessageSpeaker.AGENT;
+            case "user" -> CallMessageSpeaker.CALLER;
+            default -> CallMessageSpeaker.SYSTEM;
+        };
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.trim().isEmpty();
     }
 
     private CallTranscriptCompleteResponse completeCallWithTranscript(Call call, CallTranscriptCompleteRequest request) {

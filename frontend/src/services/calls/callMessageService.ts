@@ -9,7 +9,4 @@ export const callMessageService = {
     completeWithTranscript(callId:number,payload:CompleteCallWithTranscriptPayload):Promise<CompleteCallWithTranscriptResponse>{
         return api.post(`${callPath}/${callId}/messages`,payload).then((r)=>r.data);
     },
-    completeWithTranscriptByConversation(payload:CompleteCallWithTranscriptPayload):Promise<CompleteCallWithTranscriptResponse>{
-        return api.post(`${callPath}/messages`,payload).then((r)=>r.data);
-    },
 }

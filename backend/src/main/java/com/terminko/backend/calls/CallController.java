@@ -42,9 +42,9 @@ public class CallController {
 
     @PostMapping(ApiEndpoints.Calls.POST_TRANSCRIPT)
     ResponseEntity<CallTranscriptCompleteResponse> postTranscript(
-            @Valid @RequestBody CallTranscriptCompleteRequest request
+            @Valid @RequestBody ElevenLabsPostCallWebhookRequest request
     ){
-        var response = callMessageService.completeCallWithTranscript(request);
+        var response = callMessageService.completeCallWithElevenLabsWebhook(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

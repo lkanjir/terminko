@@ -11,7 +11,6 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 public record CallTranscriptCompleteRequest(
-        @NotBlank @Size(max = 255) String elevenLabsConversationId,
         @NotNull OffsetDateTime endedAt,
         @NotNull @Positive Integer durationSeconds,
         @NotBlank String summary,
