@@ -19,6 +19,7 @@ export interface TranscriptMessagePayload{
 }
 
 export interface CompleteCallWithTranscriptPayload{
+    elevenLabsConversationId:string,
     endedAt:string,
     durationSeconds:number,
     summary:string,

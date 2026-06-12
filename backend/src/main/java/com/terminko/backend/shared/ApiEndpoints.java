@@ -33,6 +33,8 @@ public final class ApiEndpoints {
 
         public static final String POST_MESSAGE = BASE + "/{id}/messages";
 
+        public static final String POST_TRANSCRIPT = BASE + "/messages";
+
         public static final String GET_MESSAGES = POST_MESSAGE;
 
         public static final String GET_BY_ID = BASE + "/{id}";

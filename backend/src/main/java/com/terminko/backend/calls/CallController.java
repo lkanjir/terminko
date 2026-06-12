@@ -40,6 +40,14 @@ public class CallController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+    @PostMapping(ApiEndpoints.Calls.POST_TRANSCRIPT)
+    ResponseEntity<CallTranscriptCompleteResponse> postTranscript(
+            @Valid @RequestBody CallTranscriptCompleteRequest request
+    ){
+        var response = callMessageService.completeCallWithTranscript(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
     @GetMapping(ApiEndpoints.Calls.GET_MESSAGES)
     java.util.List<CallMessageResponse> getMessages(@Valid @NotNull @Positive @PathVariable Long id) {
         return callMessageService.getMessages(id);

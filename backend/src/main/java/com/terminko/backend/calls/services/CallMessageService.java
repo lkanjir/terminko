@@ -4,6 +4,7 @@ import com.terminko.backend.calls.dtos.CallMessageResponse;
 import com.terminko.backend.calls.dtos.CallResponse;
 import com.terminko.backend.calls.dtos.CallTranscriptCompleteRequest;
 import com.terminko.backend.calls.dtos.CallTranscriptCompleteResponse;
+import com.terminko.backend.calls.entity.Call;
 import com.terminko.backend.calls.entity.CallMessage;
 import com.terminko.backend.calls.entity.CallStatus;
 import com.terminko.backend.calls.repos.CallMessageRepository;
@@ -38,11 +39,24 @@ public class CallMessageService {
         var call = callRepository.findByIdForUpdate(callId)
             .orElseThrow(() -> new ResourceNotFoundException("Call not found: " + callId));
 
+        return completeCallWithTranscript(call, request);
+    }
+
+    @Transactional
+    public CallTranscriptCompleteResponse completeCallWithTranscript(CallTranscriptCompleteRequest request) {
+        var conversationId = request.elevenLabsConversationId().trim();
+        var call = callRepository.findByElevenLabsConversationIdForUpdate(conversationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Call not found: " + conversationId));
+
+        return completeCallWithTranscript(call, request);
+    }
+
+    private CallTranscriptCompleteResponse completeCallWithTranscript(Call call, CallTranscriptCompleteRequest request) {
         if (call.getStatus() == CallStatus.COMPLETED) {
             throw new BusinessValidationException("Call is already completed");
         }
 
-        var nextSequenceNo = callMessageRepository.findMaxSequenceNo(callId) + 1;
+        var nextSequenceNo = callMessageRepository.findMaxSequenceNo(call.getId()) + 1;
         var now = OffsetDateTime.now();
         var callMessages = new ArrayList<CallMessage>();
 

@@ -20,4 +20,12 @@ public interface CallRepository extends JpaRepository<Call, Long> {
         where c.id = :id
     """)
     Optional<Call> findByIdForUpdate(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        select c
+        from Call c
+        where c.elevenLabsConversationId = :elevenLabsConversationId
+    """)
+    Optional<Call> findByElevenLabsConversationIdForUpdate(String elevenLabsConversationId);
 }
