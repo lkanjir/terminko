@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 
 import java.time.OffsetDateTime;
 
-public record CallMessageCreateRequest(
+public record TranscriptMessageRequest(
         @NotNull CallMessageSpeaker speaker,
         @NotBlank @Size(max = 10_000) String textContent,
         OffsetDateTime occurredAt

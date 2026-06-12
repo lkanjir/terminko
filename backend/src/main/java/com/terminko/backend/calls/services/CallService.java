@@ -1,13 +1,10 @@
 package com.terminko.backend.calls.services;
 
-import com.terminko.backend.calls.dtos.CallCompleteRequest;
 import com.terminko.backend.calls.dtos.CallCreateRequest;
 import com.terminko.backend.calls.dtos.CallResponse;
 import com.terminko.backend.calls.entity.Call;
-import com.terminko.backend.calls.entity.CallStatus;
 import com.terminko.backend.calls.repos.CallRepository;
 import com.terminko.backend.shared.PageResponse;
-import com.terminko.backend.shared.exception.BusinessValidationException;
 import com.terminko.backend.shared.exception.ResourceAlreadyExistsException;
 import com.terminko.backend.shared.exception.ResourceNotFoundException;
 import jakarta.transaction.Transactional;
@@ -59,23 +56,4 @@ public class CallService {
         return callStatisticsService.getAverageDurationSeconds();
     }
 
-    @Transactional
-    public CallResponse completeCall(Long id, CallCompleteRequest request){
-        var call = callRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> new  ResourceNotFoundException("Call not found: " + id));
-
-        var wasCompleted = call.getStatus() == CallStatus.COMPLETED;
-        if(wasCompleted) throw new BusinessValidationException("Call is already completed");
-
-        call.complete(
-                request.endedAt(),
-                request.durationSeconds(),
-                request.summary(),
-                request.outcome()
-        );
-
-        callStatisticsService.recordCompletedCall(call.getDurationSeconds());
-
-        return CallResponse.from(call);
-    }
 }

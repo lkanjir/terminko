@@ -32,11 +32,11 @@ public class CallController {
     }
 
     @PostMapping(ApiEndpoints.Calls.POST_MESSAGE)
-    ResponseEntity<CallMessageResponse> postMessage(
+    ResponseEntity<CallTranscriptCompleteResponse> postMessage(
             @Valid @NotNull @Positive @PathVariable Long id,
-            @Valid @RequestBody CallMessageCreateRequest request
+            @Valid @RequestBody CallTranscriptCompleteRequest request
     ){
-        var response = callMessageService.appendMessage(id, request);
+        var response = callMessageService.completeCallWithTranscript(id, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -65,8 +65,4 @@ public class CallController {
         return callService.getAverageDuration();
     }
 
-    @PostMapping(ApiEndpoints.Calls.POST_COMPLETE_CALL)
-    CallResponse completeCall(@NotNull @Positive @PathVariable Long id, @Valid @RequestBody CallCompleteRequest request){
-        return callService.completeCall(id, request);
-    }
 }

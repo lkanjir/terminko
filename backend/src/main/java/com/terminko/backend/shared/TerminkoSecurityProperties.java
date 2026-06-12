@@ -7,17 +7,7 @@ import java.util.List;
 
 @ConfigurationProperties(prefix = "terminko.security")
 public class TerminkoSecurityProperties {
-    private List<String> requiredAudiences = List.of("terminko-api-dev");
-
     private Cors cors = new Cors();
-
-    public List<String> getRequiredAudiences() {
-        return requiredAudiences;
-    }
-
-    public void setRequiredAudiences(List<String> requiredAudiences) {
-        this.requiredAudiences = clean(requiredAudiences);
-    }
 
     public Cors getCors() {
         return cors;

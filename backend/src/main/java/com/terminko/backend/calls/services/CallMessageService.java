@@ -1,44 +1,76 @@
 package com.terminko.backend.calls.services;
 
-import com.terminko.backend.calls.dtos.CallMessageCreateRequest;
 import com.terminko.backend.calls.dtos.CallMessageResponse;
+import com.terminko.backend.calls.dtos.CallResponse;
+import com.terminko.backend.calls.dtos.CallTranscriptCompleteRequest;
+import com.terminko.backend.calls.dtos.CallTranscriptCompleteResponse;
 import com.terminko.backend.calls.entity.CallMessage;
+import com.terminko.backend.calls.entity.CallStatus;
 import com.terminko.backend.calls.repos.CallMessageRepository;
 import com.terminko.backend.calls.repos.CallRepository;
+import com.terminko.backend.shared.exception.BusinessValidationException;
 import com.terminko.backend.shared.exception.ResourceNotFoundException;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class CallMessageService {
     private final CallRepository callRepository;
     private final CallMessageRepository callMessageRepository;
+    private final CallStatisticsService callStatisticsService;
 
-    public CallMessageService(CallRepository callRepository, CallMessageRepository callMessageRepository) {
+    public CallMessageService(
+            CallRepository callRepository,
+            CallMessageRepository callMessageRepository,
+            CallStatisticsService callStatisticsService
+    ) {
         this.callRepository = callRepository;
         this.callMessageRepository = callMessageRepository;
+        this.callStatisticsService = callStatisticsService;
     }
 
     @Transactional
-    public CallMessageResponse appendMessage(Long callId, CallMessageCreateRequest request) {
+    public CallTranscriptCompleteResponse completeCallWithTranscript(Long callId, CallTranscriptCompleteRequest request) {
         var call = callRepository.findByIdForUpdate(callId)
             .orElseThrow(() -> new ResourceNotFoundException("Call not found: " + callId));
 
+        if (call.getStatus() == CallStatus.COMPLETED) {
+            throw new BusinessValidationException("Call is already completed");
+        }
+
         var nextSequenceNo = callMessageRepository.findMaxSequenceNo(callId) + 1;
-        var occurredAt = request.occurredAt() != null ? request.occurredAt() : OffsetDateTime.now();
+        var now = OffsetDateTime.now();
+        var callMessages = new ArrayList<CallMessage>();
 
-        var callMessage = callMessageRepository.saveAndFlush(new CallMessage(
-                call,
-                nextSequenceNo,
-                request.speaker(),
-                request.textContent().trim(),
-                occurredAt
-        ));
+        for (var transcriptMessage : request.transcript()) {
+            var occurredAt = transcriptMessage.occurredAt() != null ? transcriptMessage.occurredAt() : now;
+            callMessages.add(new CallMessage(
+                    call,
+                    nextSequenceNo++,
+                    transcriptMessage.speaker(),
+                    transcriptMessage.textContent().trim(),
+                    occurredAt
+            ));
+        }
 
-        return CallMessageResponse.from(callMessage);
+        var savedMessages = callMessageRepository.saveAllAndFlush(callMessages)
+                .stream()
+                .map(CallMessageResponse::from)
+                .toList();
+
+        call.complete(
+                request.endedAt(),
+                request.durationSeconds(),
+                request.summary(),
+                request.outcome()
+        );
+        callStatisticsService.recordCompletedCall(call.getDurationSeconds());
+
+        return new CallTranscriptCompleteResponse(CallResponse.from(call), savedMessages);
     }
 
     public List<CallMessageResponse> getMessages(Long callId) {
