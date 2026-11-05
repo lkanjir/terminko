@@ -69,7 +69,7 @@ public class AppointmentController {
 
     @Operation(
             summary = "Replace appointment patient details",
-            description = "All three JSON keys (patientName, patientPhone, reason) are required. "
+            description = "All four JSON keys (patientName, patientPhone, patientEmail, reason) are required. "
                     + "Null or blank clears a field. Doctor, time, status, source, call and idempotency key stay unchanged."
     )
     @PutMapping(ApiEndpoints.Scheduling.APPOINTMENT_DETAILS)

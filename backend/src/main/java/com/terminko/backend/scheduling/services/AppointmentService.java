@@ -261,14 +261,21 @@ public class AppointmentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found: " + id));
         var patientName = normalize(request.patientName());
         var patientPhone = normalize(request.patientPhone());
+        var patientEmail = normalize(request.patientEmail());
         var reason = normalize(request.reason());
         if (Objects.equals(appointment.getPatientName(), patientName)
                 && Objects.equals(appointment.getPatientPhone(), patientPhone)
+                && Objects.equals(appointment.getPatientEmail(), patientEmail)
                 && Objects.equals(appointment.getReason(), reason))
             return mapper.toResponse(appointment);
 
-        appointment.updateDetails(patientName, patientPhone, reason);
-        return mapper.toResponse(appointmentRepository.saveAndFlush(appointment));
+        var emailChanged = !Objects.equals(appointment.getPatientEmail(), patientEmail);
+        appointment.updateDetails(patientName, patientPhone, patientEmail, reason);
+        var saved = appointmentRepository.saveAndFlush(appointment);
+        if (emailChanged && saved.getStatus() == AppointmentStatus.CONFIRMED && patientEmail != null) {
+            publishEmail(saved, AppointmentEmailEvent.Type.CONFIRMED);
+        }
+        return mapper.toResponse(saved);
     }
 
     private void publishEmail(Appointment appointment, AppointmentEmailEvent.Type type) {

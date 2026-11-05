@@ -127,9 +127,10 @@ public class Appointment {
         this.localDate = localDate;
     }
 
-    public void updateDetails(String patientName, String patientPhone, String reason) {
+    public void updateDetails(String patientName, String patientPhone, String patientEmail, String reason) {
         this.patientName = patientName;
         this.patientPhone = patientPhone;
+        this.patientEmail = patientEmail;
         this.reason = reason;
     }
 

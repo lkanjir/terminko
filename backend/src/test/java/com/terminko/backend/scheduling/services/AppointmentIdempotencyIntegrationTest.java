@@ -56,7 +56,7 @@ class AppointmentIdempotencyIntegrationTest {
         appointments.rescheduleAppointment(created.id(),
                 new AppointmentRescheduleRequest(doctor.getId(), start.plusMinutes(30), null));
         appointments.updateDetails(created.id(),
-                new AppointmentDetailsUpdateRequest("Izmijenjen pacijent", null, "Nova uputnica"));
+                new AppointmentDetailsUpdateRequest("Izmijenjen pacijent", null, "prvi@example.com", "Nova uputnica"));
 
         var replay = appointments.createAppointment(original);
         assertEquals(created.id(), replay.id());
