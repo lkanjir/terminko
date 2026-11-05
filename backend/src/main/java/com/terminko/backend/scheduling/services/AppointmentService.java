@@ -80,12 +80,19 @@ public class AppointmentService {
     }
 
     public AppointmentResponse createAppointment(AppointmentCreateRequest request) {
+        return createAppointment(request, request.source() == null ? AppointmentSource.API : request.source());
+    }
+
+    public AppointmentResponse createAppointment(AppointmentCreateRequest request, AppointmentSource verifiedSource) {
+        var initialStatus = request.status() == null ? AppointmentStatus.CONFIRMED : request.status();
+        if (!BLOCKING_STATUSES.contains(initialStatus))
+            throw new BusinessValidationException("New appointment status must be PENDING or CONFIRMED.");
         try {
-            return transactionOperations.execute(status -> createAppointmentInTransaction(request));
+            return transactionOperations.execute(status -> createAppointmentInTransaction(request, verifiedSource));
         } catch (DataIntegrityViolationException ex) {
             var idempotencyKey = normalize(request.idempotencyKey());
             if (idempotencyKey != null) {
-                var existing = transactionOperations.execute(status -> findExistingIdempotentAppointment(request, idempotencyKey));
+                var existing = transactionOperations.execute(status -> findExistingIdempotentAppointment(request, idempotencyKey, verifiedSource));
                 if (existing.isPresent()) return mapper.toResponse(existing.get());
             }
             throw new ResourceAlreadyExistsException("Requested appointment conflicts with existing data.");
@@ -134,7 +141,7 @@ public class AppointmentService {
         return mapper.toResponse(appointmentRepository.saveAndFlush(appointment));
     }
 
-    private AppointmentResponse createAppointmentInTransaction(AppointmentCreateRequest request) {
+    private AppointmentResponse createAppointmentInTransaction(AppointmentCreateRequest request, AppointmentSource verifiedSource) {
         var idempotencyKey = normalize(request.idempotencyKey());
         var doctor = getDoctorForUpdate(request.doctorId());
         var duration = request.durationMinutes() == null ? doctor.getDefaultAppointmentMinutes() : request.durationMinutes();
@@ -143,7 +150,7 @@ public class AppointmentService {
         if (idempotencyKey != null) {
             var existing = appointmentRepository.findByIdempotencyKey(idempotencyKey);
             if (existing.isPresent()) {
-                validateIdempotentReplay(existing.get(), request, doctor, duration);
+                validateIdempotentReplay(existing.get(), request, doctor, duration, verifiedSource);
                 return mapper.toResponse(existing.get());
             }
         }
@@ -166,7 +173,6 @@ public class AppointmentService {
             throw new ResourceAlreadyExistsException("Requested appointment overlaps an existing booking.");
 
         var call = request.callId() == null ? null : getCall(request.callId());
-        var source = request.source() == null ? AppointmentSource.API : request.source();
         var status = request.status() == null ? AppointmentStatus.CONFIRMED : request.status();
 
         var saved = appointmentRepository.saveAndFlush(new Appointment(
@@ -175,7 +181,7 @@ public class AppointmentService {
                 normalize(request.patientName()),
                 normalize(request.patientPhone()),
                 normalize(request.reason()),
-                source,
+                verifiedSource,
                 status,
                 startsAt,
                 endsAt,
@@ -227,19 +233,20 @@ public class AppointmentService {
         return mapper.toResponse(appointmentRepository.saveAndFlush(appointment));
     }
 
-    private Optional<Appointment> findExistingIdempotentAppointment(AppointmentCreateRequest request, String idempotencyKey) {
+    private Optional<Appointment> findExistingIdempotentAppointment(AppointmentCreateRequest request, String idempotencyKey,
+                                                                    AppointmentSource verifiedSource) {
         var existing = appointmentRepository.findByIdempotencyKey(idempotencyKey);
         if (existing.isEmpty()) return Optional.empty();
         var doctor = doctorRepository.findById(request.doctorId())
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor not found: " + request.doctorId()));
         var duration = request.durationMinutes() == null ? doctor.getDefaultAppointmentMinutes() : request.durationMinutes();
         SchedulingValidation.validateDuration(duration);
-        validateIdempotentReplay(existing.get(), request, doctor, duration);
+        validateIdempotentReplay(existing.get(), request, doctor, duration, verifiedSource);
         return existing;
     }
 
-    private void validateIdempotentReplay(Appointment existing, AppointmentCreateRequest request, Doctor doctor, Integer duration) {
-        var source = request.source() == null ? AppointmentSource.API : request.source();
+    private void validateIdempotentReplay(Appointment existing, AppointmentCreateRequest request, Doctor doctor,
+                                          Integer duration, AppointmentSource verifiedSource) {
         var status = request.status() == null ? AppointmentStatus.CONFIRMED : request.status();
         var expectedEndsAt = request.startsAt().plusMinutes(duration);
         var expectedLocalDate = request.startsAt().atZoneSameInstant(ZoneId.of(doctor.getTimeZone())).toLocalDate();
@@ -253,7 +260,7 @@ public class AppointmentService {
                 || !Objects.equals(existing.getPatientPhone(), normalize(request.patientPhone()))
                 || !Objects.equals(existing.getReason(), normalize(request.reason()))
                 || !Objects.equals(existingCallId, request.callId())
-                || existing.getSource() != source
+                || existing.getSource() != verifiedSource
                 || existing.getStatus() != status) {
             throw new ResourceAlreadyExistsException("Idempotency key already used with different appointment payload.");
         }

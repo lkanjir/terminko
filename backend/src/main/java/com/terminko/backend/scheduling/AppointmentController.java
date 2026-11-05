@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.OffsetDateTime;
@@ -29,8 +30,10 @@ public class AppointmentController {
     }
 
     @PostMapping(ApiEndpoints.Scheduling.APPOINTMENTS)
-    ResponseEntity<AppointmentResponse> createAppointment(@Valid @RequestBody AppointmentCreateRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(appointmentService.createAppointment(request));
+    ResponseEntity<AppointmentResponse> createAppointment(@Valid @RequestBody AppointmentCreateRequest request,
+                                                          Authentication authentication) {
+        var source = AppointmentCreationPolicy.resolveSource(request.source(), authentication);
+        return ResponseEntity.status(HttpStatus.CREATED).body(appointmentService.createAppointment(request, source));
     }
 
     @GetMapping(ApiEndpoints.Scheduling.APPOINTMENT)
