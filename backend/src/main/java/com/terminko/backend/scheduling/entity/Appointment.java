@@ -111,4 +111,10 @@ public class Appointment {
         this.endsAt = endsAt;
         this.localDate = localDate;
     }
+
+    public void updateDetails(String patientName, String patientPhone, String reason) {
+        this.patientName = patientName;
+        this.patientPhone = patientPhone;
+        this.reason = reason;
+    }
 }

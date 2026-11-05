@@ -5,6 +5,7 @@ import com.terminko.backend.calls.repos.CallRepository;
 import com.terminko.backend.doctors.Doctor;
 import com.terminko.backend.doctors.DoctorRepository;
 import com.terminko.backend.scheduling.dtos.AppointmentCreateRequest;
+import com.terminko.backend.scheduling.dtos.AppointmentDetailsUpdateRequest;
 import com.terminko.backend.scheduling.dtos.AppointmentResponse;
 import com.terminko.backend.scheduling.dtos.AppointmentRescheduleRequest;
 import com.terminko.backend.scheduling.entity.Appointment;
@@ -208,6 +209,22 @@ public class AppointmentService {
         validateStatusTransition(appointment.getStatus(), status);
         appointment.updateStatus(status);
         return mapper.toResponse(appointment);
+    }
+
+    @Transactional
+    public AppointmentResponse updateDetails(Long id, AppointmentDetailsUpdateRequest request) {
+        var appointment = appointmentRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment not found: " + id));
+        var patientName = normalize(request.patientName());
+        var patientPhone = normalize(request.patientPhone());
+        var reason = normalize(request.reason());
+        if (Objects.equals(appointment.getPatientName(), patientName)
+                && Objects.equals(appointment.getPatientPhone(), patientPhone)
+                && Objects.equals(appointment.getReason(), reason))
+            return mapper.toResponse(appointment);
+
+        appointment.updateDetails(patientName, patientPhone, reason);
+        return mapper.toResponse(appointmentRepository.saveAndFlush(appointment));
     }
 
     private Optional<Appointment> findExistingIdempotentAppointment(AppointmentCreateRequest request, String idempotencyKey) {

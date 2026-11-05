@@ -99,6 +99,7 @@ public final class ApiEndpoints {
         public static final String APPOINTMENT = APPOINTMENTS + "/{id}";
 
         public static final String APPOINTMENT_RESCHEDULE = APPOINTMENT + "/reschedule";
+        public static final String APPOINTMENT_DETAILS = APPOINTMENT + "/details";
 
         public static final String APPOINTMENT_STATUS = APPOINTMENT + "/status";
     }

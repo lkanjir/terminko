@@ -1,6 +1,7 @@
 package com.terminko.backend.scheduling;
 
 import com.terminko.backend.scheduling.dtos.AppointmentCreateRequest;
+import com.terminko.backend.scheduling.dtos.AppointmentDetailsUpdateRequest;
 import com.terminko.backend.scheduling.dtos.AppointmentResponse;
 import com.terminko.backend.scheduling.dtos.AppointmentRescheduleRequest;
 import com.terminko.backend.scheduling.dtos.AppointmentStatusUpdateRequest;
@@ -10,6 +11,7 @@ import com.terminko.backend.shared.ApiEndpoints;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -60,5 +62,18 @@ public class AppointmentController {
             @Valid @RequestBody AppointmentRescheduleRequest request
     ) {
         return appointmentService.rescheduleAppointment(id, request);
+    }
+
+    @Operation(
+            summary = "Replace appointment patient details",
+            description = "All three JSON keys (patientName, patientPhone, reason) are required. "
+                    + "Null or blank clears a field. Doctor, time, status, source, call and idempotency key stay unchanged."
+    )
+    @PutMapping(ApiEndpoints.Scheduling.APPOINTMENT_DETAILS)
+    AppointmentResponse updateDetails(
+            @Valid @NotNull @Positive @PathVariable Long id,
+            @Valid @RequestBody AppointmentDetailsUpdateRequest request
+    ) {
+        return appointmentService.updateDetails(id, request);
     }
 }
