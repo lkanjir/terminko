@@ -61,6 +61,16 @@ class ApiSecurityConfigTests {
     }
 
     @Test
+    void onlyAdminCanReadAppointmentEmailDeliveryStatus() throws Exception {
+        mvc.perform(get("/api/appointments/999999999/email-notifications")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_AGENT"))))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/appointments/999999999/email-notifications")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void agentCanReportCallOutcomeButTokenWithoutRoleCannot() throws Exception {
         mvc.perform(patch("/api/calls/1/status")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_AGENT")))

@@ -7,7 +7,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 
 import java.time.OffsetDateTime;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -23,7 +23,7 @@ class AppointmentEmailSenderTest {
                 OffsetDateTime.parse("2026-11-10T08:00:00Z"), "Europe/Zagreb"
         );
 
-        sender.sendAfterCommit(event);
+        sender.send(event);
 
         var messages = org.mockito.ArgumentCaptor.forClass(SimpleMailMessage.class);
         verify(mail).send(messages.capture());
@@ -35,7 +35,7 @@ class AppointmentEmailSenderTest {
     }
 
     @Test
-    void deliveryFailureDoesNotUndoCommittedAppointment() {
+    void deliveryFailureIsReportedToOutboxWorker() {
         var mail = mock(JavaMailSender.class);
         doThrow(new MailSendException("SMTP unavailable")).when(mail).send(any(SimpleMailMessage.class));
         var sender = new AppointmentEmailSender(mail, "termini@example.com", "smtp.example.com");
@@ -45,7 +45,7 @@ class AppointmentEmailSenderTest {
                 OffsetDateTime.parse("2026-11-10T08:00:00Z"), "Europe/Zagreb"
         );
 
-        assertDoesNotThrow(() -> sender.sendAfterCommit(event));
+        assertThrows(MailSendException.class, () -> sender.send(event));
         verify(mail).send(any(SimpleMailMessage.class));
     }
 }

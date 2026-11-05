@@ -286,7 +286,8 @@ public class AppointmentService {
                 appointment.getPatientName(),
                 appointment.getDoctor().getFullName(),
                 appointment.getStartsAt(),
-                appointment.getDoctor().getTimeZone()
+                appointment.getDoctor().getTimeZone(),
+                appointment.getId()
         ));
     }
 

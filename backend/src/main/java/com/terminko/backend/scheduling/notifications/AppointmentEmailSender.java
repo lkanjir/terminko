@@ -1,15 +1,10 @@
 package com.terminko.backend.scheduling.notifications;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.util.StringUtils;
 
 import java.time.ZoneId;
@@ -19,7 +14,6 @@ import java.util.Locale;
 @Component
 @ConditionalOnProperty(name = "terminko.email.enabled", havingValue = "true")
 public class AppointmentEmailSender {
-    private static final Logger log = LoggerFactory.getLogger(AppointmentEmailSender.class);
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("d. M. uuuu. 'u' HH:mm", Locale.forLanguageTag("hr-HR"));
 
     private final JavaMailSender mailSender;
@@ -35,8 +29,7 @@ public class AppointmentEmailSender {
         this.from = from;
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void sendAfterCommit(AppointmentEmailEvent event) {
+    public void send(AppointmentEmailEvent event) {
         var message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(event.patientEmail());
@@ -54,11 +47,6 @@ public class AppointmentEmailSender {
         };
         message.setText(greeting + "\n\n" + action + "\nLiječnik: " + event.doctorName()
                 + "\nVrijeme: " + dateTime + " (" + event.doctorTimeZone() + ")\n\nTerminko");
-        try {
-            mailSender.send(message);
-        } catch (MailException ex) {
-            // The appointment transaction is already committed. Report delivery failure without changing its result.
-            log.error("Failed to send {} appointment email to {}", event.type(), event.patientEmail(), ex);
-        }
+        mailSender.send(message);
     }
 }

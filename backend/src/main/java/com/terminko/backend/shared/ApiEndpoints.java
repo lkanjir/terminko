@@ -102,5 +102,7 @@ public final class ApiEndpoints {
         public static final String APPOINTMENT_DETAILS = APPOINTMENT + "/details";
 
         public static final String APPOINTMENT_STATUS = APPOINTMENT + "/status";
+
+        public static final String APPOINTMENT_EMAIL_NOTIFICATIONS = APPOINTMENT + "/email-notifications";
     }
 }

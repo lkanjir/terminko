@@ -56,6 +56,8 @@ public class ApiSecurityConfig {
                         .hasAnyRole("ADMIN", "AGENT")
                         .requestMatchers(HttpMethod.PATCH, "/api/appointments/*/status", "/api/calls/*/status")
                         .hasAnyRole("ADMIN", "AGENT")
+                        .requestMatchers(HttpMethod.GET, "/api/appointments/*/email-notifications")
+                        .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole("ADMIN", "AGENT")
                         .requestMatchers("/api/**").hasRole("ADMIN")
                         .anyRequest().denyAll())
