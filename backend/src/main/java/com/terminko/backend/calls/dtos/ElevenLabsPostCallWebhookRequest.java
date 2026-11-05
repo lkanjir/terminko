@@ -1,6 +1,7 @@
 package com.terminko.backend.calls.dtos;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -11,12 +12,12 @@ import java.util.Map;
 
 public record ElevenLabsPostCallWebhookRequest(
         @NotBlank String type,
-        @NotNull Data data
+        @NotNull @Valid Data data
 ) {
     public record Data(
             @JsonProperty("conversation_id")
             @NotBlank @Size(max = 255) String conversationId,
-            @NotEmpty @Size(max = 1_000) List<TranscriptTurn> transcript,
+            @NotEmpty @Size(max = 1_000) List<@Valid TranscriptTurn> transcript,
             Metadata metadata,
             Analysis analysis
     ) {
