@@ -13,6 +13,7 @@ import java.time.ZoneOffset;
 import java.util.HexFormat;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ElevenLabsWebhookSignatureVerifierTest {
@@ -25,6 +26,7 @@ class ElevenLabsWebhookSignatureVerifierTest {
     void acceptsSignatureOfExactRawBodyIncludingUnicode() {
         var body = "{\"message\":\"čaj ☕\"}".getBytes(StandardCharsets.UTF_8);
         assertDoesNotThrow(() -> verifier.verify(body, sign(body, NOW)));
+        assertEquals(verifier.verify(body, sign(body, NOW)), verifier.verify(body, sign(body, NOW - 60)));
     }
 
     @Test

@@ -32,7 +32,7 @@ public class ElevenLabsWebhookSignatureVerifier {
         this.clock = clock;
     }
 
-    public void verify(byte[] rawBody, String signatureHeader) {
+    public String verify(byte[] rawBody, String signatureHeader) {
         if (secret == null || secret.isBlank()) {
             throw new WebhookConfigurationException();
         }
@@ -76,6 +76,7 @@ public class ElevenLabsWebhookSignatureVerifier {
             if (!MessageDigest.isEqual(expected, HexFormat.of().parseHex(signature))) {
                 throw new WebhookAuthenticationException();
             }
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(rawBody));
         } catch (GeneralSecurityException ex) {
             throw new IllegalStateException("HMAC-SHA256 is unavailable", ex);
         }

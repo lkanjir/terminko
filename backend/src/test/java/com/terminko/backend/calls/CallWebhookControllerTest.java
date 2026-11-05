@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -34,7 +35,7 @@ class CallWebhookControllerTest {
 
         mvc.perform(post("/api/calls/messages").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isUnauthorized());
-        verify(messageService, never()).completeCallWithElevenLabsWebhook(any());
+        verify(messageService, never()).completeCallWithElevenLabsWebhook(any(), anyString());
     }
 
     @Test
@@ -48,7 +49,7 @@ class CallWebhookControllerTest {
                         .header("ElevenLabs-Signature", ElevenLabsWebhookSignatureVerifierTest.sign(body, NOW))
                         .content(body))
                 .andExpect(status().isOk());
-        verify(messageService).completeCallWithElevenLabsWebhook(any());
+        verify(messageService).completeCallWithElevenLabsWebhook(any(), anyString());
     }
 
     @Test
@@ -63,7 +64,7 @@ class CallWebhookControllerTest {
                         .header("ElevenLabs-Signature", ElevenLabsWebhookSignatureVerifierTest.sign(body, NOW))
                         .content(body))
                 .andExpect(status().isBadRequest());
-        verify(messageService, never()).completeCallWithElevenLabsWebhook(any());
+        verify(messageService, never()).completeCallWithElevenLabsWebhook(any(), anyString());
     }
 
     private org.springframework.test.web.servlet.MockMvc mockMvc(CallMessageService messageService) {

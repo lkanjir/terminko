@@ -48,6 +48,9 @@ public class Call {
     @Column(name = "outcome")
     private String outcome;
 
+    @Column(name = "webhook_payload_sha256", length = 64)
+    private String webhookPayloadSha256;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
@@ -108,5 +111,9 @@ public class Call {
     private void validateEnd(OffsetDateTime endedAt) {
         if (startedAt.isAfter(endedAt))
             throw new BusinessValidationException("Call cannot start after it ended");
+    }
+
+    public void recordWebhookPayloadSha256(String hash) {
+        this.webhookPayloadSha256 = hash;
     }
 }

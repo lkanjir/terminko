@@ -59,7 +59,7 @@ public class CallController {
             @RequestHeader(value = "ElevenLabs-Signature", required = false) String signature,
             @RequestBody byte[] rawBody
     ){
-        webhookSignatureVerifier.verify(rawBody, signature);
+        var payloadHash = webhookSignatureVerifier.verify(rawBody, signature);
         final ElevenLabsPostCallWebhookRequest request;
         try {
             request = objectMapper.readValue(rawBody, ElevenLabsPostCallWebhookRequest.class);
@@ -73,7 +73,7 @@ public class CallController {
         if (!violations.isEmpty()) {
             throw new ConstraintViolationException(violations);
         }
-        var response = callMessageService.completeCallWithElevenLabsWebhook(request);
+        var response = callMessageService.completeCallWithElevenLabsWebhook(request, payloadHash);
         return ResponseEntity.ok(response);
     }
 
