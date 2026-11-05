@@ -37,6 +37,7 @@ public class AppointmentEmailSender {
             case CONFIRMED -> "Potvrda termina - Terminko";
             case CANCELLED -> "Otkazan termin - Terminko";
             case RESCHEDULED -> "Promijenjen termin - Terminko";
+            case REMINDER -> "Podsjetnik na termin - Terminko";
         });
         var dateTime = event.startsAt().atZoneSameInstant(ZoneId.of(event.doctorTimeZone())).format(DATE_TIME);
         var greeting = StringUtils.hasText(event.patientName()) ? "Poštovani/a " + event.patientName() + "," : "Poštovani/a,";
@@ -44,6 +45,7 @@ public class AppointmentEmailSender {
             case CONFIRMED -> "Vaš termin je potvrđen.";
             case CANCELLED -> "Vaš termin je otkazan.";
             case RESCHEDULED -> "Vaš termin je promijenjen.";
+            case REMINDER -> "Podsjećamo Vas na nadolazeći termin.";
         };
         message.setText(greeting + "\n\n" + action + "\nLiječnik: " + event.doctorName()
                 + "\nVrijeme: " + dateTime + " (" + event.doctorTimeZone() + ")\n\nTerminko");

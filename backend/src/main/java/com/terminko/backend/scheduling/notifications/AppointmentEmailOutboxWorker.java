@@ -39,18 +39,52 @@ public class AppointmentEmailOutboxWorker {
         if (claimed == null) return;
         for (var email : claimed) {
             try {
-                sender.send(email.event());
-                int updated = jdbc.update("""
-                        UPDATE terminko.appointment_email_outbox
-                        SET status = 'SENT', sent_at = now(), next_attempt_at = NULL, leased_until = NULL,
-                            lease_token = NULL, last_error = NULL
-                        WHERE id = ? AND status = 'PROCESSING' AND lease_token = ?
-                        """, email.id(), token);
-                if (updated != 1) log.warn("Email outbox claim expired before completion for id {}", email.id());
+                if (email.event().type() == AppointmentEmailEvent.Type.REMINDER) {
+                    sendReminder(email, token);
+                } else {
+                    sender.send(email.event());
+                    markSent(email.id(), token);
+                }
             } catch (Exception ex) {
                 recordFailure(email, token, ex);
             }
         }
+    }
+
+    private void sendReminder(ClaimedEmail email, UUID token) {
+        // Keep the appointment row locked through SMTP hand-off. Reschedule, cancellation
+        // and recipient edits use the same row lock in AppointmentService.
+        transactions.executeWithoutResult(status -> {
+            var validAppointment = jdbc.queryForList("""
+                    SELECT a.id FROM terminko.appointments AS a
+                    WHERE a.id = ? AND a.status = 'CONFIRMED'
+                      AND a.starts_at = ? AND a.starts_at > now()
+                      AND a.patient_email = ? AND a.doctor_id = ?
+                    FOR UPDATE OF a
+                    """, Long.class, email.appointmentId(), email.event().startsAt(),
+                    email.event().patientEmail(), email.doctorId());
+            if (validAppointment.isEmpty()) {
+                jdbc.update("""
+                        UPDATE terminko.appointment_email_outbox
+                        SET status = 'CANCELLED', next_attempt_at = NULL,
+                            leased_until = NULL, lease_token = NULL, last_error = NULL
+                        WHERE id = ? AND status = 'PROCESSING' AND lease_token = ?
+                        """, email.id(), token);
+                return;
+            }
+            sender.send(email.event());
+            markSent(email.id(), token);
+        });
+    }
+
+    private void markSent(long id, UUID token) {
+        int updated = jdbc.update("""
+                UPDATE terminko.appointment_email_outbox
+                SET status = 'SENT', sent_at = now(), next_attempt_at = NULL, leased_until = NULL,
+                    lease_token = NULL, last_error = NULL
+                WHERE id = ? AND status = 'PROCESSING' AND lease_token = ?
+                """, id, token);
+        if (updated != 1) log.warn("Email outbox claim expired before completion for id {}", id);
     }
 
     private List<ClaimedEmail> claimDue(UUID token) {
@@ -75,8 +109,9 @@ public class AppointmentEmailOutboxWorker {
                 SET status = 'PROCESSING', attempt_count = o.attempt_count + 1,
                     lease_token = ?, leased_until = now() + interval '2 minutes'
                 FROM due WHERE o.id = due.id
-                RETURNING o.id, o.event_type, o.recipient_email, o.patient_name,
-                          o.doctor_name, o.doctor_time_zone, o.starts_at, o.attempt_count
+                RETURNING o.id, o.appointment_id, o.doctor_id, o.event_type,
+                          o.recipient_email, o.patient_name, o.doctor_name,
+                          o.doctor_time_zone, o.starts_at, o.attempt_count
                 """, ps -> {
                     ps.setInt(1, MAX_ATTEMPTS);
                     ps.setInt(2, BATCH_SIZE);
@@ -84,6 +119,8 @@ public class AppointmentEmailOutboxWorker {
                 }, (rs, rowNum) -> new ClaimedEmail(
                         rs.getLong("id"),
                         rs.getInt("attempt_count"),
+                        rs.getObject("appointment_id", Long.class),
+                        rs.getObject("doctor_id", Long.class),
                         new AppointmentEmailEvent(
                                 AppointmentEmailEvent.Type.valueOf(rs.getString("event_type")),
                                 rs.getString("recipient_email"),
@@ -111,5 +148,6 @@ public class AppointmentEmailOutboxWorker {
                 email.id(), email.attemptCount(), exhausted ? "FAILED" : "RETRY", ex);
     }
 
-    private record ClaimedEmail(long id, int attemptCount, AppointmentEmailEvent event) {}
+    private record ClaimedEmail(long id, int attemptCount, Long appointmentId,
+                                Long doctorId, AppointmentEmailEvent event) {}
 }
