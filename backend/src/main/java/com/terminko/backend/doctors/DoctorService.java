@@ -1,6 +1,8 @@
 package com.terminko.backend.doctors;
 
 import com.terminko.backend.scheduling.entity.ScheduleOverrideMode;
+import com.terminko.backend.scheduling.entity.AppointmentStatus;
+import com.terminko.backend.scheduling.repos.AppointmentRepository;
 import com.terminko.backend.scheduling.repos.DoctorAvailabilityWindowRepository;
 import com.terminko.backend.scheduling.repos.DoctorScheduleOverrideRepository;
 import com.terminko.backend.scheduling.services.AvailabilityGenerationService;
@@ -33,13 +35,15 @@ public class DoctorService {
     private final AvailabilityGenerationService availabilityGenerationService;
     private final DoctorAvailabilityWindowRepository  availabilityWindowRepository;
     private final DoctorScheduleOverrideRepository scheduleOverrideRepository;
+    private final AppointmentRepository appointmentRepository;
 
-    public DoctorService(DoctorRepository doctorRepository, SpecializationRepository specializationRepository, AvailabilityGenerationService availabilityGenerationService, DoctorAvailabilityWindowRepository availabilityWindowRepository, DoctorScheduleOverrideRepository scheduleOverrideRepository){
+    public DoctorService(DoctorRepository doctorRepository, SpecializationRepository specializationRepository, AvailabilityGenerationService availabilityGenerationService, DoctorAvailabilityWindowRepository availabilityWindowRepository, DoctorScheduleOverrideRepository scheduleOverrideRepository, AppointmentRepository appointmentRepository){
         this.doctorRepository=doctorRepository;
         this.specializationRepository = specializationRepository;
         this.availabilityGenerationService = availabilityGenerationService;
         this.availabilityWindowRepository = availabilityWindowRepository;
         this.scheduleOverrideRepository = scheduleOverrideRepository;
+        this.appointmentRepository = appointmentRepository;
     }
 
     public PageResponse<DoctorResponse> getAllDoctors(Pageable pageable){
@@ -95,6 +99,12 @@ public class DoctorService {
         var doctor = doctorRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor " + id + " not found"));
         if (doctor.isActive() != active) {
+            if (!active && appointmentRepository.hasFutureBlockingAppointment(
+                    id,
+                    List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED),
+                    OffsetDateTime.now())) {
+                throw new BusinessValidationException("Doctor has future appointments and cannot be deactivated.");
+            }
             doctor.setActive(active);
             doctorRepository.saveAndFlush(doctor);
             if (active) {

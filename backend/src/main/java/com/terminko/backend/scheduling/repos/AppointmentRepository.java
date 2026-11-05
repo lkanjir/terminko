@@ -116,4 +116,13 @@ public interface AppointmentRepository  extends JpaRepository<Appointment, Long>
     """)
     boolean hasBlockingOverlapExcluding(Long appointmentId, Long doctorId, Collection<AppointmentStatus> statuses,
                                         OffsetDateTime startsAt, OffsetDateTime endsAt);
+
+    @Query("""
+        select count(a) > 0
+        from Appointment a
+        where a.doctor.id = :doctorId
+          and a.status in :statuses
+          and a.endsAt > :now
+    """)
+    boolean hasFutureBlockingAppointment(Long doctorId, Collection<AppointmentStatus> statuses, OffsetDateTime now);
 }
