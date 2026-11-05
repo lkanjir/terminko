@@ -1,5 +1,13 @@
 # Pregled backenda — 5. 11. 2026.
 
+> Ovaj pregled bilježi početno stanje prije rada na grani `chore/backend-fixes`. Dolje navedeni nalazi ostaju kao povijesni zapis. Završno stanje i preostali koraci navedeni su u odjeljku „Stanje nakon popravaka”.
+
+## Stanje nakon popravaka
+
+Na `chore/backend-fixes` implementirani su JWT zaštita i provjera uloga, provjera ElevenLabs potpisa i idempotentni webhook, statusi neuspjelih/propuštenih poziva, aktivacija liječnika uz zaštitu budućih narudžbi, promjena termina i podataka narudžbe, upravljanje grupama pravila, zaštita postojećih narudžbi pri regeneraciji rasporeda te ograničenje izvora i početnog statusa narudžbe. Idempotentno stvaranje narudžbe zadržava izvorni odgovor i nakon naknadnih izmjena narudžbe. Dodana je SMTP e-pošta za potvrdu, otkazivanje, promjenu termina i podsjetnik prije termina. Trajni red sprema poruke u transakciji, ponavlja neuspjelo slanje i izlaže status administratoru. Na spojenoj grani prolazi 55 backend testova, bez grešaka; Flyway je primijenio migracije do V16 na lokalnoj testnoj bazi.
+
+Preostaje konfigurirati Keycloak issuer/audience, ElevenLabs webhook tajnu i SMTP u stvarnom okruženju. Podsjetnik se zakazuje kada potvrđen termin s adresom pacijenta uđe u iduća 24 sata; slanje je periodično. SMTP ne jamči točno jednu isporuku: pad procesa nakon što poslužitelj prihvati poruku, a prije oznake `SENT`, može proizvesti duplikat. Nakon osam neuspjelih pokušaja poruka ostaje `FAILED` bez ručnog retry endpointa. `CallStatus.CREATED` ostaje rezervirana vrijednost bez zasebnog tijeka stvaranja poziva. Promjene React aplikacije popisane su u [FRONTEND_POTREBNE_PROMJENE.md](FRONTEND_POTREBNE_PROMJENE.md); frontend kod nije mijenjan.
+
 ## Pokretanje i provjera
 
 Backend je pokrenut lokalno na `http://127.0.0.1:18080` s privremenom PostgreSQL 18 bazom na portu `55432`. Flyway je uspješno primijenio svih 11 migracija. `./mvnw -o -q test` prolazi uz dostupnu bazu (jedini test je podizanje Spring konteksta). Provjereni odgovori: `/api/health` → 200/UP, `/api/specializations/count` → 200/5, `/api/doctors/count` → 200/0, `/api/calls/count` → 200/0 i `/v3/api-docs` → 200. Testni neautentificirani `POST /api/calls` → 201; podaci su upisani isključivo u privremenu bazu.
