@@ -54,7 +54,7 @@ public class ApiSecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/calls/messages").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/calls", "/api/calls/*/messages", "/api/appointments")
                         .hasAnyRole("ADMIN", "AGENT")
-                        .requestMatchers(HttpMethod.PATCH, "/api/appointments/*/status")
+                        .requestMatchers(HttpMethod.PATCH, "/api/appointments/*/status", "/api/calls/*/status")
                         .hasAnyRole("ADMIN", "AGENT")
                         .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole("ADMIN", "AGENT")
                         .requestMatchers("/api/**").hasRole("ADMIN")
