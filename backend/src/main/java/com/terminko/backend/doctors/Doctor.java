@@ -101,4 +101,8 @@ public class Doctor {
         this.specializations.clear();
         this.specializations.addAll(specializations);
     }
+
+    public void setActive(boolean active) {
+        this.isActive = active;
+    }
 }

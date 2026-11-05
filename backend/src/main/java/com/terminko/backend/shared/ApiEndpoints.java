@@ -60,6 +60,8 @@ public final class ApiEndpoints {
 
         public static final String PUT = BASE + "/{id}";
 
+        public static final String ACTIVE = BASE + "/{id}/active";
+
         public static final String GET_COUNT = BASE + "/count";
 
         public static final String GET_WORKING_COUNT = GET_COUNT + "/working";

@@ -91,6 +91,20 @@ public class DoctorService {
     }
 
     @Transactional
+    public DoctorResponse updateActive(Long id, boolean active) {
+        var doctor = doctorRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor " + id + " not found"));
+        if (doctor.isActive() != active) {
+            doctor.setActive(active);
+            doctorRepository.saveAndFlush(doctor);
+            if (active) {
+                availabilityGenerationService.regenerateDefaultHorizon(id);
+            }
+        }
+        return toResponse(doctor);
+    }
+
+    @Transactional
     public void deleteDoctor(Long id){
         var doctor = doctorRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Doctor "+id+" not found"));
         doctorRepository.delete(doctor);

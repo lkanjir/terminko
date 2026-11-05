@@ -103,6 +103,9 @@ public class AppointmentService {
             }
         }
 
+        if (!doctor.isActive())
+            throw new BusinessValidationException("Doctor is inactive.");
+
         var zone = ZoneId.of(doctor.getTimeZone());
         var localStart = request.startsAt().atZoneSameInstant(zone);
         SchedulingValidation.validateSlotAligned(localStart.getMinute(), localStart.getSecond(), localStart.getNano());
