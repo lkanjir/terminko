@@ -37,6 +37,9 @@ public class Appointment {
     @Column(name = "patient_phone")
     private String patientPhone;
 
+    @Column(name = "patient_email", length = 320)
+    private String patientEmail;
+
     @Column(name = "reason")
     private String reason;
 
@@ -84,12 +87,14 @@ public class Appointment {
             OffsetDateTime startsAt,
             OffsetDateTime endsAt,
             LocalDate localDate,
-            String idempotencyKey
+            String idempotencyKey,
+            String patientEmail
     ) {
         this.doctor = doctor;
         this.call = call;
         this.patientName = patientName;
         this.patientPhone = patientPhone;
+        this.patientEmail = patientEmail;
         this.reason = reason;
         this.source = source;
         this.status = status;
@@ -98,6 +103,13 @@ public class Appointment {
         this.localDate = localDate;
         this.idempotencyKey = idempotencyKey;
         this.cancelledAt = status == AppointmentStatus.CANCELLED ? OffsetDateTime.now() : null;
+    }
+
+    public Appointment(Doctor doctor, Call call, String patientName, String patientPhone, String reason,
+                       AppointmentSource source, AppointmentStatus status, OffsetDateTime startsAt,
+                       OffsetDateTime endsAt, LocalDate localDate, String idempotencyKey) {
+        this(doctor, call, patientName, patientPhone, reason, source, status,
+                startsAt, endsAt, localDate, idempotencyKey, null);
     }
 
     public void updateStatus(AppointmentStatus status) {

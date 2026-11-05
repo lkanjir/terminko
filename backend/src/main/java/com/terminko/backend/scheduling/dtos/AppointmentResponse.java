@@ -22,6 +22,7 @@ public record AppointmentResponse(
     String idempotencyKey,
     OffsetDateTime cancelledAt,
     OffsetDateTime createdAt,
-    OffsetDateTime updatedAt
+    OffsetDateTime updatedAt,
+    String patientEmail
 ) {
 }

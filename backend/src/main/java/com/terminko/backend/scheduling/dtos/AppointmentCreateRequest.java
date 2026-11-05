@@ -5,6 +5,7 @@ import com.terminko.backend.scheduling.entity.AppointmentStatus;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Email;
 
 import java.time.OffsetDateTime;
 
@@ -18,6 +19,13 @@ public record AppointmentCreateRequest(
     @Positive Long callId,
     AppointmentSource source,
     AppointmentStatus status,
-    @Size(max = 200) String idempotencyKey
+    @Size(max = 200) String idempotencyKey,
+    @Email @Size(max = 320) String patientEmail
 ) {
+    public AppointmentCreateRequest(Long doctorId, OffsetDateTime startsAt, Integer durationMinutes,
+                                    String patientName, String patientPhone, String reason, Long callId,
+                                    AppointmentSource source, AppointmentStatus status, String idempotencyKey) {
+        this(doctorId, startsAt, durationMinutes, patientName, patientPhone, reason,
+                callId, source, status, idempotencyKey, null);
+    }
 }

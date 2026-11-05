@@ -11,12 +11,14 @@ import com.terminko.backend.scheduling.dtos.AppointmentRescheduleRequest;
 import com.terminko.backend.scheduling.entity.Appointment;
 import com.terminko.backend.scheduling.entity.AppointmentSource;
 import com.terminko.backend.scheduling.entity.AppointmentStatus;
+import com.terminko.backend.scheduling.notifications.AppointmentEmailEvent;
 import com.terminko.backend.scheduling.repos.AppointmentRepository;
 import com.terminko.backend.scheduling.repos.DoctorAvailabilityWindowRepository;
 import com.terminko.backend.shared.exception.BusinessValidationException;
 import com.terminko.backend.shared.exception.ResourceAlreadyExistsException;
 import com.terminko.backend.shared.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -43,6 +45,7 @@ public class AppointmentService {
     private final DoctorAvailabilityWindowRepository availabilityWindowRepository;
     private final SchedulingMapper mapper;
     private final TransactionOperations transactionOperations;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Autowired
     public AppointmentService(
@@ -51,7 +54,8 @@ public class AppointmentService {
             CallRepository callRepository,
             DoctorAvailabilityWindowRepository availabilityWindowRepository,
             SchedulingMapper mapper,
-            PlatformTransactionManager transactionManager
+            PlatformTransactionManager transactionManager,
+            ApplicationEventPublisher eventPublisher
     ) {
         this(
                 appointmentRepository,
@@ -59,7 +63,8 @@ public class AppointmentService {
                 callRepository,
                 availabilityWindowRepository,
                 mapper,
-                new TransactionTemplate(transactionManager)
+                new TransactionTemplate(transactionManager),
+                eventPublisher
         );
     }
 
@@ -71,12 +76,26 @@ public class AppointmentService {
             SchedulingMapper mapper,
             TransactionOperations transactionOperations
     ) {
+        this(appointmentRepository, doctorRepository, callRepository, availabilityWindowRepository,
+                mapper, transactionOperations, event -> {});
+    }
+
+    AppointmentService(
+            AppointmentRepository appointmentRepository,
+            DoctorRepository doctorRepository,
+            CallRepository callRepository,
+            DoctorAvailabilityWindowRepository availabilityWindowRepository,
+            SchedulingMapper mapper,
+            TransactionOperations transactionOperations,
+            ApplicationEventPublisher eventPublisher
+    ) {
         this.appointmentRepository = appointmentRepository;
         this.doctorRepository = doctorRepository;
         this.callRepository = callRepository;
         this.availabilityWindowRepository = availabilityWindowRepository;
         this.mapper = mapper;
         this.transactionOperations = transactionOperations;
+        this.eventPublisher = eventPublisher;
     }
 
     public AppointmentResponse createAppointment(AppointmentCreateRequest request) {
@@ -138,7 +157,11 @@ public class AppointmentService {
             throw new ResourceAlreadyExistsException("Requested appointment overlaps an existing booking.");
 
         appointment.reschedule(doctor, startsAt, endsAt, localStart.toLocalDate());
-        return mapper.toResponse(appointmentRepository.saveAndFlush(appointment));
+        var saved = appointmentRepository.saveAndFlush(appointment);
+        if (saved.getStatus() == AppointmentStatus.CONFIRMED) {
+            publishEmail(saved, AppointmentEmailEvent.Type.RESCHEDULED);
+        }
+        return mapper.toResponse(saved);
     }
 
     private AppointmentResponse createAppointmentInTransaction(AppointmentCreateRequest request, AppointmentSource verifiedSource) {
@@ -186,8 +209,12 @@ public class AppointmentService {
                 startsAt,
                 endsAt,
                 localDate,
-                idempotencyKey
+                idempotencyKey,
+                normalize(request.patientEmail())
         ));
+        if (saved.getStatus() == AppointmentStatus.CONFIRMED) {
+            publishEmail(saved, AppointmentEmailEvent.Type.CONFIRMED);
+        }
         return mapper.toResponse(saved);
     }
 
@@ -212,8 +239,15 @@ public class AppointmentService {
     public AppointmentResponse updateStatus(Long id, AppointmentStatus status) {
         var appointment = appointmentRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found: " + id));
-        validateStatusTransition(appointment.getStatus(), status);
+        var previousStatus = appointment.getStatus();
+        validateStatusTransition(previousStatus, status);
+        if (previousStatus == status) return mapper.toResponse(appointment);
         appointment.updateStatus(status);
+        if (status == AppointmentStatus.CONFIRMED) {
+            publishEmail(appointment, AppointmentEmailEvent.Type.CONFIRMED);
+        } else if (status == AppointmentStatus.CANCELLED) {
+            publishEmail(appointment, AppointmentEmailEvent.Type.CANCELLED);
+        }
         return mapper.toResponse(appointment);
     }
 
@@ -231,6 +265,18 @@ public class AppointmentService {
 
         appointment.updateDetails(patientName, patientPhone, reason);
         return mapper.toResponse(appointmentRepository.saveAndFlush(appointment));
+    }
+
+    private void publishEmail(Appointment appointment, AppointmentEmailEvent.Type type) {
+        if (appointment.getPatientEmail() == null) return;
+        eventPublisher.publishEvent(new AppointmentEmailEvent(
+                type,
+                appointment.getPatientEmail(),
+                appointment.getPatientName(),
+                appointment.getDoctor().getFullName(),
+                appointment.getStartsAt(),
+                appointment.getDoctor().getTimeZone()
+        ));
     }
 
     private Optional<Appointment> findExistingIdempotentAppointment(AppointmentCreateRequest request, String idempotencyKey,
@@ -258,6 +304,7 @@ public class AppointmentService {
                 || !Objects.equals(existing.getLocalDate(), expectedLocalDate)
                 || !Objects.equals(existing.getPatientName(), normalize(request.patientName()))
                 || !Objects.equals(existing.getPatientPhone(), normalize(request.patientPhone()))
+                || !Objects.equals(existing.getPatientEmail(), normalize(request.patientEmail()))
                 || !Objects.equals(existing.getReason(), normalize(request.reason()))
                 || !Objects.equals(existingCallId, request.callId())
                 || existing.getSource() != verifiedSource

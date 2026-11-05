@@ -34,7 +34,22 @@ spring:
     default-schema: terminko
     create-schemas: true
 
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:true}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+
 management:
+  health:
+    mail:
+      enabled: false
   endpoints:
     web:
       discovery:
@@ -75,6 +90,9 @@ springdoc:
       enabled: true
 
 terminko:
+  email:
+    enabled: ${EMAIL_ENABLED:false}
+    from: ${EMAIL_FROM:}
   security:
     issuer-uri: ${KEYCLOAK_ISSUER_URI:}
     audience: ${KEYCLOAK_AUDIENCE:}
