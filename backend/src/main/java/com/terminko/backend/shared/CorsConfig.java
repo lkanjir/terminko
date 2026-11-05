@@ -17,7 +17,7 @@ public class CorsConfig {
                 registry.addMapping("/**")
                         .allowedOrigins(corsProperties.getAllowedOrigins().toArray(String[]::new))
                         .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
-                        .allowedHeaders("Content-Type", "Accept", "Origin")
+                        .allowedHeaders("Content-Type", "Accept", "Origin", "Authorization")
                         .exposedHeaders("Location")
                         .allowCredentials(false)
                         .maxAge(3600);
