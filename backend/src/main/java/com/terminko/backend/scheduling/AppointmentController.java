@@ -2,6 +2,7 @@ package com.terminko.backend.scheduling;
 
 import com.terminko.backend.scheduling.dtos.AppointmentCreateRequest;
 import com.terminko.backend.scheduling.dtos.AppointmentResponse;
+import com.terminko.backend.scheduling.dtos.AppointmentRescheduleRequest;
 import com.terminko.backend.scheduling.dtos.AppointmentStatusUpdateRequest;
 import com.terminko.backend.scheduling.entity.AppointmentStatus;
 import com.terminko.backend.scheduling.services.AppointmentService;
@@ -51,5 +52,13 @@ public class AppointmentController {
             @Valid @RequestBody AppointmentStatusUpdateRequest request
     ) {
         return appointmentService.updateStatus(id, request.status());
+    }
+
+    @PatchMapping(ApiEndpoints.Scheduling.APPOINTMENT_RESCHEDULE)
+    AppointmentResponse rescheduleAppointment(
+            @Valid @NotNull @Positive @PathVariable Long id,
+            @Valid @RequestBody AppointmentRescheduleRequest request
+    ) {
+        return appointmentService.rescheduleAppointment(id, request);
     }
 }

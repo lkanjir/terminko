@@ -6,6 +6,7 @@ import com.terminko.backend.doctors.Doctor;
 import com.terminko.backend.doctors.DoctorRepository;
 import com.terminko.backend.scheduling.dtos.AppointmentCreateRequest;
 import com.terminko.backend.scheduling.dtos.AppointmentResponse;
+import com.terminko.backend.scheduling.dtos.AppointmentRescheduleRequest;
 import com.terminko.backend.scheduling.entity.Appointment;
 import com.terminko.backend.scheduling.entity.AppointmentSource;
 import com.terminko.backend.scheduling.entity.AppointmentStatus;
@@ -23,6 +24,7 @@ import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -87,6 +89,47 @@ public class AppointmentService {
             }
             throw new ResourceAlreadyExistsException("Requested appointment conflicts with existing data.");
         }
+    }
+
+    public AppointmentResponse rescheduleAppointment(Long id, AppointmentRescheduleRequest request) {
+        try {
+            return transactionOperations.execute(status -> rescheduleInTransaction(id, request));
+        } catch (DataIntegrityViolationException ex) {
+            throw new ResourceAlreadyExistsException("Requested appointment conflicts with existing data.");
+        }
+    }
+
+    private AppointmentResponse rescheduleInTransaction(Long id, AppointmentRescheduleRequest request) {
+        var appointment = appointmentRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment not found: " + id));
+        if (appointment.getStatus() != AppointmentStatus.PENDING && appointment.getStatus() != AppointmentStatus.CONFIRMED)
+            throw new BusinessValidationException("Only pending or confirmed appointments can be rescheduled.");
+
+        var doctor = getDoctorForUpdate(request.doctorId());
+        var duration = request.durationMinutes() == null
+                ? Math.toIntExact(ChronoUnit.MINUTES.between(appointment.getStartsAt(), appointment.getEndsAt()))
+                : request.durationMinutes();
+        SchedulingValidation.validateDuration(duration);
+
+        if (appointment.getDoctor().getId().equals(doctor.getId())
+                && appointment.getStartsAt().isEqual(request.startsAt())
+                && appointment.getEndsAt().isEqual(request.startsAt().plusMinutes(duration)))
+            return mapper.toResponse(appointment);
+
+        if (!doctor.isActive())
+            throw new BusinessValidationException("Doctor is inactive.");
+
+        var localStart = request.startsAt().atZoneSameInstant(ZoneId.of(doctor.getTimeZone()));
+        SchedulingValidation.validateSlotAligned(localStart.getMinute(), localStart.getSecond(), localStart.getNano());
+        var startsAt = request.startsAt();
+        var endsAt = startsAt.plusMinutes(duration);
+        if (!availabilityWindowRepository.containsAppointmentRange(doctor.getId(), startsAt, endsAt))
+            throw new BusinessValidationException("Requested appointment is outside doctor availability.");
+        if (appointmentRepository.hasBlockingOverlapExcluding(id, doctor.getId(), BLOCKING_STATUSES, startsAt, endsAt))
+            throw new ResourceAlreadyExistsException("Requested appointment overlaps an existing booking.");
+
+        appointment.reschedule(doctor, startsAt, endsAt, localStart.toLocalDate());
+        return mapper.toResponse(appointmentRepository.saveAndFlush(appointment));
     }
 
     private AppointmentResponse createAppointmentInTransaction(AppointmentCreateRequest request) {
@@ -159,7 +202,7 @@ public class AppointmentService {
 
     @Transactional
     public AppointmentResponse updateStatus(Long id, AppointmentStatus status) {
-        var appointment = appointmentRepository.findByIdWithRelations(id)
+        var appointment = appointmentRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found: " + id));
         validateStatusTransition(appointment.getStatus(), status);
         appointment.updateStatus(status);

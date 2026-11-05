@@ -104,4 +104,11 @@ public class Appointment {
         this.status = status;
         this.cancelledAt = status == AppointmentStatus.CANCELLED ? OffsetDateTime.now() : null;
     }
+
+    public void reschedule(Doctor doctor, OffsetDateTime startsAt, OffsetDateTime endsAt, LocalDate localDate) {
+        this.doctor = doctor;
+        this.startsAt = startsAt;
+        this.endsAt = endsAt;
+        this.localDate = localDate;
+    }
 }

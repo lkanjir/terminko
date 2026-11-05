@@ -4,7 +4,9 @@ import com.terminko.backend.scheduling.entity.Appointment;
 import com.terminko.backend.scheduling.entity.AppointmentStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import jakarta.persistence.LockModeType;
 
 import java.time.OffsetDateTime;
 import java.util.Collection;
@@ -19,6 +21,10 @@ public interface AppointmentRepository  extends JpaRepository<Appointment, Long>
         where a.id = :id
     """)
     Optional<Appointment> findByIdWithRelations(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Appointment a where a.id = :id")
+    Optional<Appointment> findByIdForUpdate(Long id);
 
     Optional<Appointment> findByIdempotencyKey(String idempotencyKey);
 
@@ -86,4 +92,16 @@ public interface AppointmentRepository  extends JpaRepository<Appointment, Long>
           and a.startsAt < :endsAt
     """)
     boolean hasBlockingOverlap(Long doctorId, Collection<AppointmentStatus> statuses, OffsetDateTime startsAt, OffsetDateTime endsAt);
+
+    @Query("""
+        select count(a) > 0
+        from Appointment a
+        where a.id <> :appointmentId
+          and a.doctor.id = :doctorId
+          and a.status in :statuses
+          and a.endsAt > :startsAt
+          and a.startsAt < :endsAt
+    """)
+    boolean hasBlockingOverlapExcluding(Long appointmentId, Long doctorId, Collection<AppointmentStatus> statuses,
+                                        OffsetDateTime startsAt, OffsetDateTime endsAt);
 }
