@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import jakarta.persistence.LockModeType;
 
 import java.time.OffsetDateTime;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -82,6 +83,17 @@ public interface AppointmentRepository  extends JpaRepository<Appointment, Long>
         order by a.startsAt asc
     """)
     List<Appointment> findBlockingAppointments(Collection<Long> doctorIds, Collection<AppointmentStatus> statuses, OffsetDateTime from, OffsetDateTime to);
+
+    @Query("""
+        select a
+        from Appointment a
+        where a.doctor.id = :doctorId
+          and a.status in :statuses
+          and a.localDate between :fromDate and :toDate
+          and a.endsAt > :now
+    """)
+    List<Appointment> findFutureBlockingAppointmentsForDoctor(Long doctorId, Collection<AppointmentStatus> statuses,
+                                                               LocalDate fromDate, LocalDate toDate, OffsetDateTime now);
 
     @Query("""
         select count(a) > 0

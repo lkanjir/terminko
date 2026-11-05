@@ -4,9 +4,11 @@ import com.terminko.backend.doctors.Doctor;
 import com.terminko.backend.doctors.DoctorRepository;
 import com.terminko.backend.scheduling.entity.*;
 import com.terminko.backend.scheduling.repos.DoctorAvailabilityWindowRepository;
+import com.terminko.backend.scheduling.repos.AppointmentRepository;
 import com.terminko.backend.scheduling.repos.DoctorScheduleOverrideRepository;
 import com.terminko.backend.scheduling.repos.DoctorScheduleRuleRepository;
 import com.terminko.backend.shared.DateTimeExtensions;
+import com.terminko.backend.shared.exception.BusinessValidationException;
 import com.terminko.backend.shared.exception.ResourceNotFoundException;
 import net.fortuna.ical4j.model.Recur;
 import org.springframework.stereotype.Service;
@@ -24,18 +26,22 @@ public class AvailabilityGenerationService {
     private final DoctorScheduleRuleRepository ruleRepository;
     private final DoctorScheduleOverrideRepository overrideRepository;
     private final DoctorAvailabilityWindowRepository availabilityWindowRepository;
+    private final AppointmentRepository appointmentRepository;
     private final DateTimeExtensions  dateTimeExtensions;
 
     public AvailabilityGenerationService(
             DoctorRepository doctorRepository,
             DoctorScheduleRuleRepository ruleRepository,
             DoctorScheduleOverrideRepository overrideRepository,
-            DoctorAvailabilityWindowRepository availabilityWindowRepository, DateTimeExtensions dateTimeExtensions
+            DoctorAvailabilityWindowRepository availabilityWindowRepository,
+            AppointmentRepository appointmentRepository,
+            DateTimeExtensions dateTimeExtensions
     ) {
         this.doctorRepository = doctorRepository;
         this.ruleRepository = ruleRepository;
         this.overrideRepository = overrideRepository;
         this.availabilityWindowRepository = availabilityWindowRepository;
+        this.appointmentRepository = appointmentRepository;
         this.dateTimeExtensions = dateTimeExtensions;
     }
 
@@ -80,11 +86,33 @@ public class AvailabilityGenerationService {
                 .toList();
 
         var merged = merge(generated);
+        ensureExistingBookingsRemainAvailable(doctorId, fromDate, toDate, merged);
         availabilityWindowRepository.deleteForDoctorAndDateRange(doctorId, fromDate, toDate);
         availabilityWindowRepository.flush();
         availabilityWindowRepository.saveAll(merged.stream()
                 .map(window -> new DoctorAvailabilityWindow(doctor, window.localDate(), window.startsAt(), window.endsAt()))
                 .toList());
+    }
+
+    private void ensureExistingBookingsRemainAvailable(Long doctorId, LocalDate fromDate, LocalDate toDate,
+                                                       List<GeneratedWindow> windows) {
+        var bookings = appointmentRepository.findFutureBlockingAppointmentsForDoctor(
+                doctorId,
+                List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED),
+                fromDate,
+                toDate,
+                OffsetDateTime.now()
+        );
+        for (var booking : bookings) {
+            var stillAvailable = windows.stream().anyMatch(window ->
+                    !window.startsAt().isAfter(booking.getStartsAt())
+                            && !window.endsAt().isBefore(booking.getEndsAt()));
+            if (!stillAvailable) {
+                throw new BusinessValidationException(
+                        "Schedule change would invalidate appointment " + booking.getId() + "."
+                );
+            }
+        }
     }
 
     private Doctor getDoctorForUpdate(Long doctorId) {
