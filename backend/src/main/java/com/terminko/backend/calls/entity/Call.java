@@ -1,6 +1,7 @@
 package com.terminko.backend.calls.entity;
 
 import com.terminko.backend.shared.exception.BusinessValidationException;
+import com.terminko.backend.shared.exception.ResourceAlreadyExistsException;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -68,13 +69,44 @@ public class Call {
             String summary,
             String outcome
     ){
-        if(startedAt.isAfter(endedAt))
-            throw new BusinessValidationException("Call cannot start after it ended");
+        ensureInProgress();
+        validateEnd(endedAt);
 
         this.status = CallStatus.COMPLETED;
         this.endedAt = endedAt;
         this.durationSeconds = durationSeconds;
         this.summary = summary;
         this.outcome = outcome;
+    }
+
+    public void finishUnsuccessful(
+            CallStatus requestedStatus,
+            OffsetDateTime endedAt,
+            Integer durationSeconds,
+            String summary,
+            String outcome
+    ) {
+        if (requestedStatus != CallStatus.FAILED && requestedStatus != CallStatus.MISSED)
+            throw new BusinessValidationException("Only FAILED or MISSED calls can be finished without a transcript");
+        ensureInProgress();
+        validateEnd(endedAt);
+        if (durationSeconds != null && durationSeconds < 0)
+            throw new BusinessValidationException("Call duration cannot be negative");
+
+        this.status = requestedStatus;
+        this.endedAt = endedAt;
+        this.durationSeconds = durationSeconds;
+        this.summary = summary;
+        this.outcome = outcome;
+    }
+
+    private void ensureInProgress() {
+        if (status != CallStatus.IN_PROGRESS)
+            throw new ResourceAlreadyExistsException("Call is already finished with status " + status);
+    }
+
+    private void validateEnd(OffsetDateTime endedAt) {
+        if (startedAt.isAfter(endedAt))
+            throw new BusinessValidationException("Call cannot start after it ended");
     }
 }

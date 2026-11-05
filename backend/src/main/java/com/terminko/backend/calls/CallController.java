@@ -58,6 +58,14 @@ public class CallController {
         return callService.getCallById(id);
     }
 
+    @PatchMapping(ApiEndpoints.Calls.UPDATE_STATUS)
+    CallResponse updateStatus(
+            @Valid @NotNull @Positive @PathVariable Long id,
+            @Valid @RequestBody CallStatusUpdateRequest request
+    ) {
+        return callService.finishUnsuccessfulCall(id, request);
+    }
+
     @GetMapping(ApiEndpoints.Calls.GET_ALL)
     PageResponse<CallResponse> getAll(@PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable){
         return callService.getAllCalls(pageable);

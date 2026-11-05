@@ -13,6 +13,7 @@ import com.terminko.backend.calls.entity.CallStatus;
 import com.terminko.backend.calls.repos.CallMessageRepository;
 import com.terminko.backend.calls.repos.CallRepository;
 import com.terminko.backend.shared.exception.BusinessValidationException;
+import com.terminko.backend.shared.exception.ResourceAlreadyExistsException;
 import com.terminko.backend.shared.exception.ResourceNotFoundException;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
@@ -118,8 +119,8 @@ public class CallMessageService {
     }
 
     private CallTranscriptCompleteResponse completeCallWithTranscript(Call call, CallTranscriptCompleteRequest request) {
-        if (call.getStatus() == CallStatus.COMPLETED) {
-            throw new BusinessValidationException("Call is already completed");
+        if (call.getStatus() != CallStatus.IN_PROGRESS) {
+            throw new ResourceAlreadyExistsException("Call is already finished with status " + call.getStatus());
         }
 
         var nextSequenceNo = callMessageRepository.findMaxSequenceNo(call.getId()) + 1;
