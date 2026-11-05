@@ -10,4 +10,5 @@ public interface DoctorSchedulingRuleGroupRepository extends JpaRepository<Docto
     List<DoctorScheduleRuleGroup> findByDoctorIdOrderByName(Long doctorId);
     Optional<DoctorScheduleRuleGroup> findByIdAndDoctorId(Long id, Long doctorId);
     Optional<DoctorScheduleRuleGroup> findByDoctorIdAndName(Long doctorId, String name);
+    Optional<DoctorScheduleRuleGroup> findByDoctorIdAndNameIgnoreCase(Long doctorId, String name);
 }

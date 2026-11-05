@@ -78,6 +78,8 @@ public final class ApiEndpoints {
 
         public static final String RULE_GROUPS = DOCTOR_BASE + "/schedule-rule-groups";
 
+        public static final String RULE_GROUP = RULE_GROUPS + "/{groupId}";
+
         public static final String RULES = DOCTOR_BASE + "/schedule-rules";
 
         public static final String RULE = RULES + "/{ruleId}";
