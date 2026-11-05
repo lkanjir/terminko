@@ -100,12 +100,13 @@ public class AppointmentService {
     }
 
     private AppointmentResponse rescheduleInTransaction(Long id, AppointmentRescheduleRequest request) {
+        // Match the lock order used by booking and schedule changes: doctor first, appointment second.
+        var doctor = getDoctorForUpdate(request.doctorId());
         var appointment = appointmentRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found: " + id));
         if (appointment.getStatus() != AppointmentStatus.PENDING && appointment.getStatus() != AppointmentStatus.CONFIRMED)
             throw new BusinessValidationException("Only pending or confirmed appointments can be rescheduled.");
 
-        var doctor = getDoctorForUpdate(request.doctorId());
         var duration = request.durationMinutes() == null
                 ? Math.toIntExact(ChronoUnit.MINUTES.between(appointment.getStartsAt(), appointment.getEndsAt()))
                 : request.durationMinutes();

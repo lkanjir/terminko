@@ -72,6 +72,9 @@ class AppointmentReschedulingTest {
         assertEquals(newStart.plusMinutes(30), appointment.getEndsAt());
         assertEquals("Pacijent", appointment.getPatientName());
         assertEquals(AppointmentStatus.CONFIRMED, appointment.getStatus());
+        var lockOrder = inOrder(doctors, appointments);
+        lockOrder.verify(doctors).findByIdForUpdate(7L);
+        lockOrder.verify(appointments).findByIdForUpdate(42L);
         verify(appointments).saveAndFlush(appointment);
     }
 
