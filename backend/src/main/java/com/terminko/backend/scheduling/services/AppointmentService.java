@@ -198,7 +198,7 @@ public class AppointmentService {
         var call = request.callId() == null ? null : getCall(request.callId());
         var status = request.status() == null ? AppointmentStatus.CONFIRMED : request.status();
 
-        var saved = appointmentRepository.saveAndFlush(new Appointment(
+        var appointment = new Appointment(
                 doctor,
                 call,
                 normalize(request.patientName()),
@@ -211,7 +211,11 @@ public class AppointmentService {
                 localDate,
                 idempotencyKey,
                 normalize(request.patientEmail())
-        ));
+        );
+        if (idempotencyKey != null) {
+            appointment.recordCreateRequestSha256(AppointmentCreateFingerprint.of(request, verifiedSource));
+        }
+        var saved = appointmentRepository.saveAndFlush(appointment);
         if (saved.getStatus() == AppointmentStatus.CONFIRMED) {
             publishEmail(saved, AppointmentEmailEvent.Type.CONFIRMED);
         }
@@ -293,6 +297,13 @@ public class AppointmentService {
 
     private void validateIdempotentReplay(Appointment existing, AppointmentCreateRequest request, Doctor doctor,
                                           Integer duration, AppointmentSource verifiedSource) {
+        if (existing.getCreateRequestSha256() != null) {
+            if (!existing.getCreateRequestSha256().equals(AppointmentCreateFingerprint.of(request, verifiedSource))) {
+                throw new ResourceAlreadyExistsException("Idempotency key already used with different appointment payload.");
+            }
+            return;
+        }
+
         var status = request.status() == null ? AppointmentStatus.CONFIRMED : request.status();
         var expectedEndsAt = request.startsAt().plusMinutes(duration);
         var expectedLocalDate = request.startsAt().atZoneSameInstant(ZoneId.of(doctor.getTimeZone())).toLocalDate();

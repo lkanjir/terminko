@@ -65,6 +65,9 @@ public class Appointment {
     @Column(name = "idempotency_key")
     private String idempotencyKey;
 
+    @Column(name = "create_request_sha256", length = 64)
+    private String createRequestSha256;
+
     @Column(name = "cancelled_at")
     private OffsetDateTime cancelledAt;
 
@@ -128,5 +131,9 @@ public class Appointment {
         this.patientName = patientName;
         this.patientPhone = patientPhone;
         this.reason = reason;
+    }
+
+    public void recordCreateRequestSha256(String fingerprint) {
+        this.createRequestSha256 = fingerprint;
     }
 }
