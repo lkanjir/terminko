@@ -79,7 +79,8 @@ public class SchedulingMapper {
                 appointment.getIdempotencyKey(),
                 appointment.getCancelledAt(),
                 appointment.getCreatedAt(),
-                appointment.getUpdatedAt()
+                appointment.getUpdatedAt(),
+                appointment.getPatientEmail()
         );
     }
 }

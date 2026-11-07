@@ -61,5 +61,7 @@ dist-ssr
 *.sw?
 
 *.md
+!BACKEND_PREGLED.md
+!FRONTEND_POTREBNE_PROMJENE.md
 /api-client
 *.zip

@@ -41,6 +41,24 @@ public class SchedulingController {
                 .body(scheduleRuleService.createGroup(doctorId, request));
     }
 
+    @PutMapping(ApiEndpoints.Scheduling.RULE_GROUP)
+    ScheduleRuleGroupResponse updateRuleGroup(
+            @Valid @NotNull @Positive @PathVariable Long doctorId,
+            @Valid @NotNull @Positive @PathVariable Long groupId,
+            @Valid @RequestBody ScheduleRuleGroupRequest request
+    ) {
+        return scheduleRuleService.updateGroup(doctorId, groupId, request);
+    }
+
+    @DeleteMapping(ApiEndpoints.Scheduling.RULE_GROUP)
+    ResponseEntity<Void> deleteRuleGroup(
+            @Valid @NotNull @Positive @PathVariable Long doctorId,
+            @Valid @NotNull @Positive @PathVariable Long groupId
+    ) {
+        scheduleRuleService.deleteGroup(doctorId, groupId);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping(ApiEndpoints.Scheduling.RULES)
     List<ScheduleRuleResponse> getRules(@Valid @NotNull @Positive @PathVariable Long doctorId) {
         return scheduleRuleService.getRules(doctorId);

@@ -39,6 +39,8 @@ public final class ApiEndpoints {
 
         public static final String GET_BY_ID = BASE + "/{id}";
 
+        public static final String UPDATE_STATUS = GET_BY_ID + "/status";
+
         public static final String GET_ALL = BASE;
 
         public static final String GET_COUNT = BASE + "/count";
@@ -60,6 +62,8 @@ public final class ApiEndpoints {
 
         public static final String PUT = BASE + "/{id}";
 
+        public static final String ACTIVE = BASE + "/{id}/active";
+
         public static final String GET_COUNT = BASE + "/count";
 
         public static final String GET_WORKING_COUNT = GET_COUNT + "/working";
@@ -73,6 +77,8 @@ public final class ApiEndpoints {
         private static final String DOCTOR_BASE = API_BASE + "/doctors/{doctorId}";
 
         public static final String RULE_GROUPS = DOCTOR_BASE + "/schedule-rule-groups";
+
+        public static final String RULE_GROUP = RULE_GROUPS + "/{groupId}";
 
         public static final String RULES = DOCTOR_BASE + "/schedule-rules";
 
@@ -92,6 +98,11 @@ public final class ApiEndpoints {
 
         public static final String APPOINTMENT = APPOINTMENTS + "/{id}";
 
+        public static final String APPOINTMENT_RESCHEDULE = APPOINTMENT + "/reschedule";
+        public static final String APPOINTMENT_DETAILS = APPOINTMENT + "/details";
+
         public static final String APPOINTMENT_STATUS = APPOINTMENT + "/status";
+
+        public static final String APPOINTMENT_EMAIL_NOTIFICATIONS = APPOINTMENT + "/email-notifications";
     }
 }

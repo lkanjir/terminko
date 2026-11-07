@@ -1,5 +1,7 @@
 package com.terminko.backend.shared.exception;
 
+import com.terminko.backend.calls.exception.WebhookAuthenticationException;
+import com.terminko.backend.calls.exception.WebhookConfigurationException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -26,6 +28,17 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(WebhookAuthenticationException.class)
+    public ResponseEntity<ApiErrorResponse> handleWebhookAuthentication(WebhookAuthenticationException ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.UNAUTHORIZED, ex.getMessage(), request, null);
+    }
+
+    @ExceptionHandler(WebhookConfigurationException.class)
+    public ResponseEntity<ApiErrorResponse> handleWebhookConfiguration(WebhookConfigurationException ex, HttpServletRequest request) {
+        log.error("ElevenLabs webhook verification secret is not configured");
+        return buildResponse(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request, null);
+    }
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleResourceNotFound(ResourceNotFoundException ex, HttpServletRequest request) {

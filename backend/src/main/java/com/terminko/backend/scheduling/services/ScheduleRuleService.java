@@ -12,6 +12,8 @@ import com.terminko.backend.scheduling.entity.ScheduleRecurrenceType;
 import com.terminko.backend.scheduling.repos.DoctorScheduleRuleRepository;
 import com.terminko.backend.scheduling.repos.DoctorSchedulingRuleGroupRepository;
 import com.terminko.backend.shared.Ensurer;
+import com.terminko.backend.shared.exception.BusinessValidationException;
+import com.terminko.backend.shared.exception.ResourceAlreadyExistsException;
 import com.terminko.backend.shared.exception.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,8 +51,32 @@ public class ScheduleRuleService {
     @Transactional
     public ScheduleRuleGroupResponse createGroup(Long doctorId, ScheduleRuleGroupRequest request){
         var doctor = ensurer.ensureDoctorForUpdate(doctorId);
-        var group = groupRepository.save(new DoctorScheduleRuleGroup(doctor, request.name()));
+        var name = normalizeGroupName(request.name());
+        ensureGroupNameAvailable(doctorId, null, name);
+        var group = groupRepository.saveAndFlush(new DoctorScheduleRuleGroup(doctor, name));
         return mapper.toResponse(group);
+    }
+
+    @Transactional
+    public ScheduleRuleGroupResponse updateGroup(Long doctorId, Long groupId, ScheduleRuleGroupRequest request) {
+        ensurer.ensureDoctorForUpdate(doctorId);
+        var group = getGroup(doctorId, groupId);
+        var name = normalizeGroupName(request.name());
+        ensureGroupNameAvailable(doctorId, groupId, name);
+        group.update(name);
+        return mapper.toResponse(groupRepository.saveAndFlush(group));
+    }
+
+    @Transactional
+    public void deleteGroup(Long doctorId, Long groupId) {
+        ensurer.ensureDoctorForUpdate(doctorId);
+        var group = getGroup(doctorId, groupId);
+        // Rules remain active and ungrouped, matching the database's ON DELETE SET NULL relation.
+        ruleRepository.findByDoctorIdAndGroupId(doctorId, groupId)
+                .forEach(DoctorScheduleRule::clearGroup);
+        ruleRepository.flush();
+        groupRepository.delete(group);
+        groupRepository.flush();
     }
 
     @Transactional(readOnly = true)
@@ -130,6 +156,20 @@ public class ScheduleRuleService {
         }
         return groupRepository.findByIdAndDoctorId(groupId, doctorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Schedule rule group not found: " + groupId));
+    }
+
+    private String normalizeGroupName(String value) {
+        if (value == null || value.isBlank() || value.trim().length() > 200)
+            throw new BusinessValidationException("Schedule rule group name must contain 1 to 200 characters.");
+        return value.trim();
+    }
+
+    private void ensureGroupNameAvailable(Long doctorId, Long currentGroupId, String name) {
+        boolean exists = currentGroupId == null
+                ? groupRepository.existsByDoctorIdAndNameIgnoreCase(doctorId, name)
+                : groupRepository.existsByDoctorIdAndNameIgnoreCaseAndIdNot(doctorId, name, currentGroupId);
+        if (exists)
+            throw new ResourceAlreadyExistsException("Schedule rule group name already exists: " + name);
     }
 
     private String normalizedRrule(ScheduleRuleRequest request) {

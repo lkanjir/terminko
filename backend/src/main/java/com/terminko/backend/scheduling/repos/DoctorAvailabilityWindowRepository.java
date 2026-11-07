@@ -11,6 +11,8 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 public interface DoctorAvailabilityWindowRepository extends JpaRepository<DoctorAvailabilityWindow, Long> {
+    List<DoctorAvailabilityWindow> findByDoctorId(Long doctorId);
+
     @Modifying
     @Query("""
         delete from DoctorAvailabilityWindow w
@@ -18,6 +20,17 @@ public interface DoctorAvailabilityWindowRepository extends JpaRepository<Doctor
           and w.localDate between :fromDate and :toDate
     """)
     void deleteForDoctorAndDateRange(Long doctorId, LocalDate fromDate, LocalDate toDate);
+
+    @Query("""
+        select w from DoctorAvailabilityWindow w
+        where w.doctor.id = :doctorId
+          and (w.localDate < :fromDate or w.localDate > :toDate)
+          and w.endsAt > :from
+          and w.startsAt < :to
+    """)
+    List<DoctorAvailabilityWindow> findPreservedOverlappingWindows(Long doctorId, LocalDate fromDate,
+                                                                    LocalDate toDate, OffsetDateTime from,
+                                                                    OffsetDateTime to);
 
     @EntityGraph(attributePaths = {"doctor", "doctor.specializations"})
     @Query("""

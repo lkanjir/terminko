@@ -13,6 +13,7 @@ import com.terminko.backend.calls.entity.CallStatus;
 import com.terminko.backend.calls.repos.CallMessageRepository;
 import com.terminko.backend.calls.repos.CallRepository;
 import com.terminko.backend.shared.exception.BusinessValidationException;
+import com.terminko.backend.shared.exception.ResourceAlreadyExistsException;
 import com.terminko.backend.shared.exception.ResourceNotFoundException;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class CallMessageService {
@@ -46,7 +48,10 @@ public class CallMessageService {
     }
 
     @Transactional
-    public CallTranscriptCompleteResponse completeCallWithElevenLabsWebhook(ElevenLabsPostCallWebhookRequest request) {
+    public CallTranscriptCompleteResponse completeCallWithElevenLabsWebhook(ElevenLabsPostCallWebhookRequest request, String payloadHash) {
+        if (payloadHash == null || !payloadHash.matches("[0-9a-f]{64}")) {
+            throw new IllegalArgumentException("A verified webhook payload hash is required.");
+        }
         if (!"post_call_transcription".equals(request.type())) {
             throw new BusinessValidationException("Unsupported ElevenLabs webhook type: " + request.type());
         }
@@ -56,7 +61,21 @@ public class CallMessageService {
         var call = callRepository.findByElevenLabsConversationIdForUpdate(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Call not found: " + conversationId));
 
-        return completeCallWithTranscript(call, toCompleteRequest(call, request));
+        if (call.getStatus() == CallStatus.COMPLETED) {
+            if (!Objects.equals(call.getWebhookPayloadSha256(), payloadHash)) {
+                throw new ResourceAlreadyExistsException("Call already completed with a different webhook payload.");
+            }
+            return new CallTranscriptCompleteResponse(
+                    CallResponse.from(call),
+                    callMessageRepository.findByCallIdOrderBySequenceNo(call.getId()).stream()
+                            .map(CallMessageResponse::from)
+                            .toList()
+            );
+        }
+
+        var response = completeCallWithTranscript(call, toCompleteRequest(call, request));
+        call.recordWebhookPayloadSha256(payloadHash);
+        return response;
     }
 
     private CallTranscriptCompleteRequest toCompleteRequest(Call call, ElevenLabsPostCallWebhookRequest request) {
@@ -118,8 +137,8 @@ public class CallMessageService {
     }
 
     private CallTranscriptCompleteResponse completeCallWithTranscript(Call call, CallTranscriptCompleteRequest request) {
-        if (call.getStatus() == CallStatus.COMPLETED) {
-            throw new BusinessValidationException("Call is already completed");
+        if (call.getStatus() != CallStatus.IN_PROGRESS) {
+            throw new ResourceAlreadyExistsException("Call is already finished with status " + call.getStatus());
         }
 
         var nextSequenceNo = callMessageRepository.findMaxSequenceNo(call.getId()) + 1;

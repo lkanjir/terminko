@@ -37,6 +37,9 @@ public class Appointment {
     @Column(name = "patient_phone")
     private String patientPhone;
 
+    @Column(name = "patient_email", length = 320)
+    private String patientEmail;
+
     @Column(name = "reason")
     private String reason;
 
@@ -62,6 +65,9 @@ public class Appointment {
     @Column(name = "idempotency_key")
     private String idempotencyKey;
 
+    @Column(name = "create_request_sha256", length = 64)
+    private String createRequestSha256;
+
     @Column(name = "cancelled_at")
     private OffsetDateTime cancelledAt;
 
@@ -84,12 +90,14 @@ public class Appointment {
             OffsetDateTime startsAt,
             OffsetDateTime endsAt,
             LocalDate localDate,
-            String idempotencyKey
+            String idempotencyKey,
+            String patientEmail
     ) {
         this.doctor = doctor;
         this.call = call;
         this.patientName = patientName;
         this.patientPhone = patientPhone;
+        this.patientEmail = patientEmail;
         this.reason = reason;
         this.source = source;
         this.status = status;
@@ -100,8 +108,33 @@ public class Appointment {
         this.cancelledAt = status == AppointmentStatus.CANCELLED ? OffsetDateTime.now() : null;
     }
 
+    public Appointment(Doctor doctor, Call call, String patientName, String patientPhone, String reason,
+                       AppointmentSource source, AppointmentStatus status, OffsetDateTime startsAt,
+                       OffsetDateTime endsAt, LocalDate localDate, String idempotencyKey) {
+        this(doctor, call, patientName, patientPhone, reason, source, status,
+                startsAt, endsAt, localDate, idempotencyKey, null);
+    }
+
     public void updateStatus(AppointmentStatus status) {
         this.status = status;
         this.cancelledAt = status == AppointmentStatus.CANCELLED ? OffsetDateTime.now() : null;
+    }
+
+    public void reschedule(Doctor doctor, OffsetDateTime startsAt, OffsetDateTime endsAt, LocalDate localDate) {
+        this.doctor = doctor;
+        this.startsAt = startsAt;
+        this.endsAt = endsAt;
+        this.localDate = localDate;
+    }
+
+    public void updateDetails(String patientName, String patientPhone, String patientEmail, String reason) {
+        this.patientName = patientName;
+        this.patientPhone = patientPhone;
+        this.patientEmail = patientEmail;
+        this.reason = reason;
+    }
+
+    public void recordCreateRequestSha256(String fingerprint) {
+        this.createRequestSha256 = fingerprint;
     }
 }

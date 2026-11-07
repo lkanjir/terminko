@@ -36,6 +36,12 @@ public class DoctorController {
         return doctorService.updateDoctor(id,doctorCreateRequest);
     }
 
+    @PatchMapping(ApiEndpoints.Doctors.ACTIVE)
+    DoctorResponse updateActive(@Valid @Positive @NotNull @PathVariable Long id,
+                                @Valid @RequestBody DoctorActiveUpdateRequest request) {
+        return doctorService.updateActive(id, request.active());
+    }
+
     @DeleteMapping(ApiEndpoints.Doctors.GET_BY_ID)
     void deleteDoctor(@Valid @Positive @NotNull @PathVariable Long id){
         doctorService.deleteDoctor(id);

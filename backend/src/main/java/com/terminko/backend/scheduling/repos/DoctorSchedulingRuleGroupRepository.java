@@ -9,5 +9,7 @@ import java.util.Optional;
 public interface DoctorSchedulingRuleGroupRepository extends JpaRepository<DoctorScheduleRuleGroup, Long> {
     List<DoctorScheduleRuleGroup> findByDoctorIdOrderByName(Long doctorId);
     Optional<DoctorScheduleRuleGroup> findByIdAndDoctorId(Long id, Long doctorId);
-    Optional<DoctorScheduleRuleGroup> findByDoctorIdAndName(Long doctorId, String name);
+    Optional<DoctorScheduleRuleGroup> findFirstByDoctorIdAndNameOrderByIdAsc(Long doctorId, String name);
+    boolean existsByDoctorIdAndNameIgnoreCase(Long doctorId, String name);
+    boolean existsByDoctorIdAndNameIgnoreCaseAndIdNot(Long doctorId, String name, Long id);
 }

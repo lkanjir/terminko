@@ -83,7 +83,8 @@ public class AvailabilityController {
         if (at != null) return new QueryRange(at, at.plusDays(1));
         if (date != null) {
             var start = date.atStartOfDay(DateTimeExtensions.DEFAULT_ZONE).toOffsetDateTime();
-            return new QueryRange(start, start.plusDays(1));
+            var end = date.plusDays(1).atStartOfDay(DateTimeExtensions.DEFAULT_ZONE).toOffsetDateTime();
+            return new QueryRange(start, end);
         }
         var now = OffsetDateTime.now(clock);
         return new QueryRange(now, now.plusDays(1));

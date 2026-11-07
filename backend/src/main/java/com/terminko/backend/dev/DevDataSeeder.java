@@ -255,7 +255,7 @@ public class DevDataSeeder implements ApplicationRunner {
     }
 
     private DoctorScheduleRuleGroup ensureRuleGroup(Doctor doctor, String name) {
-        return ruleGroupRepository.findByDoctorIdAndName(doctor.getId(), name)
+        return ruleGroupRepository.findFirstByDoctorIdAndNameOrderByIdAsc(doctor.getId(), name)
                 .orElseGet(() -> ruleGroupRepository.save(new DoctorScheduleRuleGroup(doctor, name)));
     }
 
