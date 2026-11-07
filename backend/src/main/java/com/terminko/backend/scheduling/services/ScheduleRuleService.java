@@ -165,11 +165,11 @@ public class ScheduleRuleService {
     }
 
     private void ensureGroupNameAvailable(Long doctorId, Long currentGroupId, String name) {
-        groupRepository.findByDoctorIdAndNameIgnoreCase(doctorId, name)
-                .filter(existing -> !existing.getId().equals(currentGroupId))
-                .ifPresent(existing -> {
-                    throw new ResourceAlreadyExistsException("Schedule rule group name already exists: " + name);
-                });
+        boolean exists = currentGroupId == null
+                ? groupRepository.existsByDoctorIdAndNameIgnoreCase(doctorId, name)
+                : groupRepository.existsByDoctorIdAndNameIgnoreCaseAndIdNot(doctorId, name, currentGroupId);
+        if (exists)
+            throw new ResourceAlreadyExistsException("Schedule rule group name already exists: " + name);
     }
 
     private String normalizedRrule(ScheduleRuleRequest request) {

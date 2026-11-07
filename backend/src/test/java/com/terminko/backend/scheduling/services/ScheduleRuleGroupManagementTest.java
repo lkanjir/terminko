@@ -4,6 +4,7 @@ import com.terminko.backend.doctors.Doctor;
 import com.terminko.backend.doctors.DoctorRepository;
 import com.terminko.backend.scheduling.dtos.ScheduleRuleGroupRequest;
 import com.terminko.backend.scheduling.entity.DoctorScheduleRule;
+import com.terminko.backend.scheduling.entity.DoctorScheduleRuleGroup;
 import com.terminko.backend.scheduling.entity.ScheduleRecurrenceType;
 import com.terminko.backend.scheduling.repos.DoctorScheduleRuleRepository;
 import com.terminko.backend.scheduling.repos.DoctorSchedulingRuleGroupRepository;
@@ -87,6 +88,23 @@ class ScheduleRuleGroupManagementTest {
                 doctor.getId(), new ScheduleRuleGroupRequest("  ")));
         assertThrows(BusinessValidationException.class, () -> service.createGroup(
                 doctor.getId(), new ScheduleRuleGroupRequest("x".repeat(201))));
+    }
+
+    @Test
+    void preExistingDuplicateNamesReportConflictInsteadOfSingleResultFailure() {
+        var doctor = createDoctor();
+        var first = groupRepository.saveAndFlush(new DoctorScheduleRuleGroup(doctor, "Weekdays"));
+        groupRepository.saveAndFlush(new DoctorScheduleRuleGroup(doctor, "weekdays"));
+        groupRepository.saveAndFlush(new DoctorScheduleRuleGroup(doctor, "WEEKDAYS"));
+
+        assertThrows(ResourceAlreadyExistsException.class, () -> service.createGroup(
+                doctor.getId(), new ScheduleRuleGroupRequest(" Weekdays ")));
+        assertThrows(ResourceAlreadyExistsException.class, () -> service.updateGroup(
+                doctor.getId(), first.getId(), new ScheduleRuleGroupRequest("Weekdays")));
+
+        var renamed = service.updateGroup(doctor.getId(), first.getId(),
+                new ScheduleRuleGroupRequest("Morning"));
+        assertEquals("Morning", renamed.name());
     }
 
     private Doctor createDoctor() {
