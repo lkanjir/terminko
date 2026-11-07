@@ -14,6 +14,7 @@ import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
@@ -59,9 +60,10 @@ public class CallService {
                 .orElseThrow(() -> new ResourceNotFoundException("Call not found: " + id));
         var summary = normalize(request.summary());
         var outcome = normalize(request.outcome());
+        var endedAt = roundToDatabasePrecision(request.endedAt());
 
         if (call.getStatus() == request.status()) {
-            if (sameInstant(call.getEndedAt(), request.endedAt())
+            if (sameInstant(call.getEndedAt(), endedAt)
                     && Objects.equals(call.getDurationSeconds(), request.durationSeconds())
                     && Objects.equals(call.getSummary(), summary)
                     && Objects.equals(call.getOutcome(), outcome))
@@ -69,14 +71,19 @@ public class CallService {
             throw new ResourceAlreadyExistsException("Call was already finished with different details");
         }
 
-        call.finishUnsuccessful(request.status(), request.endedAt(), request.durationSeconds(), summary, outcome);
+        call.finishUnsuccessful(request.status(), endedAt, request.durationSeconds(), summary, outcome);
         return CallResponse.from(callRepository.saveAndFlush(call));
     }
 
-    private static boolean sameInstant(java.time.OffsetDateTime first, java.time.OffsetDateTime second) {
+    private static boolean sameInstant(OffsetDateTime first, OffsetDateTime second) {
         return first != null && second != null
-                && first.toInstant().truncatedTo(ChronoUnit.MICROS)
-                .equals(second.toInstant().truncatedTo(ChronoUnit.MICROS));
+                && roundToDatabasePrecision(first).toInstant()
+                .equals(roundToDatabasePrecision(second).toInstant());
+    }
+
+    private static OffsetDateTime roundToDatabasePrecision(OffsetDateTime value) {
+        // PostgreSQL TIMESTAMPTZ rounds, rather than truncates, to microseconds.
+        return value.plusNanos(500).truncatedTo(ChronoUnit.MICROS);
     }
 
     private static String normalize(String value) {

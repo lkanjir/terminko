@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
@@ -46,7 +47,7 @@ class CallLifecycleTest {
                 new CallStatusUpdateRequest(CallStatus.FAILED, endedAt, 30, "  interrupted  ", "  error  "));
 
         assertEquals(CallStatus.FAILED, response.status());
-        assertEquals(endedAt, response.endedAt());
+        assertEquals(endedAt.plusNanos(500).truncatedTo(ChronoUnit.MICROS), response.endedAt());
         assertEquals(30, response.durationSeconds());
         assertEquals("interrupted", response.summary());
         assertEquals("error", response.outcome());
