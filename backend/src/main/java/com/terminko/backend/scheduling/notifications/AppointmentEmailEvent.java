@@ -9,12 +9,13 @@ public record AppointmentEmailEvent(
         String doctorName,
         OffsetDateTime startsAt,
         String doctorTimeZone,
-        Long appointmentId
+        Long appointmentId,
+        Long doctorId
 ) {
     public enum Type { CONFIRMED, CANCELLED, RESCHEDULED, REMINDER }
 
     public AppointmentEmailEvent(Type type, String patientEmail, String patientName, String doctorName,
                                  OffsetDateTime startsAt, String doctorTimeZone) {
-        this(type, patientEmail, patientName, doctorName, startsAt, doctorTimeZone, null);
+        this(type, patientEmail, patientName, doctorName, startsAt, doctorTimeZone, null, null);
     }
 }

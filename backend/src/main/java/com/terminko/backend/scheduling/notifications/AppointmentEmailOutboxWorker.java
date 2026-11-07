@@ -39,31 +39,33 @@ public class AppointmentEmailOutboxWorker {
         if (claimed == null) return;
         for (var email : claimed) {
             try {
-                if (email.event().type() == AppointmentEmailEvent.Type.REMINDER) {
-                    sendReminder(email, token);
-                } else {
-                    sender.send(email.event());
-                    markSent(email.id(), token);
-                }
+                sendIfCurrent(email, token);
             } catch (Exception ex) {
                 recordFailure(email, token, ex);
             }
         }
     }
 
-    private void sendReminder(ClaimedEmail email, UUID token) {
-        // Keep the appointment row locked through SMTP hand-off. Reschedule, cancellation
-        // and recipient edits use the same row lock in AppointmentService.
+    private void sendIfCurrent(ClaimedEmail email, UUID token) {
+        // Appointment changes use the same row lock. A retry can therefore never send an
+        // old confirmation or time after a newer cancellation or reschedule commits.
         transactions.executeWithoutResult(status -> {
-            var validAppointment = jdbc.queryForList("""
+            var current = email.event().type() == AppointmentEmailEvent.Type.CANCELLED
+                    ? jdbc.queryForList("""
+                    SELECT a.id FROM terminko.appointments AS a
+                    WHERE a.id = ? AND a.status = 'CANCELLED'
+                    FOR UPDATE OF a
+                    """, Long.class, email.appointmentId())
+                    : jdbc.queryForList("""
                     SELECT a.id FROM terminko.appointments AS a
                     WHERE a.id = ? AND a.status = 'CONFIRMED'
                       AND a.starts_at = ? AND a.starts_at > now()
-                      AND a.patient_email = ? AND a.doctor_id = ?
+                      AND a.patient_email = ?
+                      AND a.doctor_id = ?
                     FOR UPDATE OF a
                     """, Long.class, email.appointmentId(), email.event().startsAt(),
                     email.event().patientEmail(), email.doctorId());
-            if (validAppointment.isEmpty()) {
+            if (current.isEmpty()) {
                 jdbc.update("""
                         UPDATE terminko.appointment_email_outbox
                         SET status = 'CANCELLED', next_attempt_at = NULL,
@@ -127,7 +129,9 @@ public class AppointmentEmailOutboxWorker {
                                 rs.getString("patient_name"),
                                 rs.getString("doctor_name"),
                                 rs.getObject("starts_at", OffsetDateTime.class),
-                                rs.getString("doctor_time_zone")
+                                rs.getString("doctor_time_zone"),
+                                rs.getObject("appointment_id", Long.class),
+                                rs.getObject("doctor_id", Long.class)
                         )
                 ));
     }

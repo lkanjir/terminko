@@ -20,10 +20,10 @@ public class AppointmentEmailOutboxRecorder {
         jdbc.update("""
                 INSERT INTO terminko.appointment_email_outbox
                     (appointment_id, event_type, recipient_email, patient_name,
-                     doctor_name, doctor_time_zone, starts_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                     doctor_name, doctor_time_zone, starts_at, doctor_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 event.appointmentId(), event.type().name(), event.patientEmail(), event.patientName(),
-                event.doctorName(), event.doctorTimeZone(), event.startsAt());
+                event.doctorName(), event.doctorTimeZone(), event.startsAt(), event.doctorId());
     }
 }

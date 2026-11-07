@@ -11,6 +11,7 @@ import com.terminko.backend.scheduling.entity.ScheduleOverrideMode;
 import com.terminko.backend.scheduling.services.AppointmentService;
 import com.terminko.backend.scheduling.services.ScheduleOverrideService;
 import com.terminko.backend.specializations.SpecializationRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -29,6 +30,8 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -63,15 +66,23 @@ class AppointmentEmailTransactionTest {
     @Autowired SpecializationRepository specializations;
     @Autowired ScheduleOverrideService overrides;
     @Autowired AppointmentService appointments;
+    private final List<Long> fixtureAppointments = new ArrayList<>();
+    private final List<Long> fixtureDoctors = new ArrayList<>();
+
+    @AfterEach
+    void removeFixtures() {
+        for (var id : fixtureAppointments)
+            jdbc.update("DELETE FROM terminko.appointment_email_outbox WHERE appointment_id = ?", id);
+        for (var id : fixtureAppointments)
+            jdbc.update("DELETE FROM terminko.appointments WHERE id = ?", id);
+        for (var id : fixtureDoctors)
+            jdbc.update("DELETE FROM terminko.doctors WHERE id = ?", id);
+    }
 
     @Test
     void recordsOnlyCommittedEventsAndRetriesSmtpFailure() {
         var recipient = "outbox-" + UUID.randomUUID() + "@example.com";
-        var event = new AppointmentEmailEvent(
-                AppointmentEmailEvent.Type.CONFIRMED,
-                recipient, "Ana", "Dr. Iva Novak",
-                OffsetDateTime.parse("2026-11-10T09:00:00+01:00"), "Europe/Zagreb"
-        );
+        var event = event(AppointmentEmailEvent.Type.CONFIRMED, recipient);
         var transaction = new TransactionTemplate(transactionManager);
 
         transaction.executeWithoutResult(status -> {
@@ -112,11 +123,7 @@ class AppointmentEmailTransactionTest {
     @Test
     void stopsRetryingAfterEightAttempts() {
         var recipient = "exhausted-" + UUID.randomUUID() + "@example.com";
-        var event = new AppointmentEmailEvent(
-                AppointmentEmailEvent.Type.CANCELLED,
-                recipient, "Ana", "Dr. Iva Novak",
-                OffsetDateTime.parse("2026-11-10T09:00:00+01:00"), "Europe/Zagreb"
-        );
+        var event = event(AppointmentEmailEvent.Type.CANCELLED, recipient);
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> events.publishEvent(event));
         jdbc.update("""
                 UPDATE terminko.appointment_email_outbox SET attempt_count = 7
@@ -139,11 +146,7 @@ class AppointmentEmailTransactionTest {
     @Test
     void parallelWorkersDoNotClaimTheSameEmail() throws Exception {
         var recipient = "parallel-" + UUID.randomUUID() + "@example.com";
-        var event = new AppointmentEmailEvent(
-                AppointmentEmailEvent.Type.RESCHEDULED,
-                recipient, "Ana", "Dr. Iva Novak",
-                OffsetDateTime.parse("2026-11-10T09:00:00+01:00"), "Europe/Zagreb"
-        );
+        var event = event(AppointmentEmailEvent.Type.RESCHEDULED, recipient);
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> events.publishEvent(event));
         var sendStarted = new CountDownLatch(1);
         var releaseSend = new CountDownLatch(1);
@@ -165,6 +168,86 @@ class AppointmentEmailTransactionTest {
             releaseSend.countDown();
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void cancelledAppointmentDoesNotReceiveRetriedConfirmation() {
+        var recipient = "superseded-confirmation-" + UUID.randomUUID() + "@example.com";
+        var confirmation = event(AppointmentEmailEvent.Type.CONFIRMED, recipient);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> events.publishEvent(confirmation));
+
+        doThrow(new MailSendException("SMTP unavailable"))
+                .doNothing().when(mail).send(any(SimpleMailMessage.class));
+        worker.runOnce();
+        assertThat(statusFor(recipient, "CONFIRMED")).isEqualTo("RETRY");
+
+        appointments.updateStatus(confirmation.appointmentId(), AppointmentStatus.CANCELLED);
+        worker.runOnce();
+        assertThat(statusFor(recipient, "CANCELLED")).isEqualTo("SENT");
+
+        jdbc.update("""
+                UPDATE terminko.appointment_email_outbox SET next_attempt_at = now() - interval '1 second'
+                WHERE appointment_id = ? AND event_type = 'CONFIRMED'
+                """, confirmation.appointmentId());
+        worker.runOnce();
+        assertThat(statusFor(recipient, "CONFIRMED")).isEqualTo("CANCELLED");
+        var messages = org.mockito.ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mail, times(2)).send(messages.capture());
+        assertThat(messages.getAllValues().get(0).getSubject()).contains("Potvrda");
+        assertThat(messages.getAllValues().get(1).getSubject()).contains("Otkazan");
+    }
+
+    @Test
+    void rescheduleDoesNotSendRetriedMessageWithOldTime() {
+        var recipient = "superseded-reschedule-" + UUID.randomUUID() + "@example.com";
+        var first = event(AppointmentEmailEvent.Type.RESCHEDULED, recipient);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> events.publishEvent(first));
+        var firstId = jdbc.queryForObject("""
+                SELECT id FROM terminko.appointment_email_outbox WHERE appointment_id = ?
+                """, Long.class, first.appointmentId());
+
+        doThrow(new MailSendException("SMTP unavailable"))
+                .doNothing().when(mail).send(any(SimpleMailMessage.class));
+        worker.runOnce();
+        assertThat(statusById(firstId)).isEqualTo("RETRY");
+
+        var laterStart = first.startsAt().plusHours(2);
+        jdbc.update("""
+                UPDATE terminko.appointments SET starts_at = ?, ends_at = ?, local_date = ?
+                WHERE id = ?
+                """, laterStart, laterStart.plusMinutes(30), laterStart.toLocalDate(), first.appointmentId());
+        var later = new AppointmentEmailEvent(AppointmentEmailEvent.Type.RESCHEDULED,
+                recipient, first.patientName(), first.doctorName(), laterStart,
+                first.doctorTimeZone(), first.appointmentId(), first.doctorId());
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> events.publishEvent(later));
+        worker.runOnce();
+        assertThat(statusFor(recipient, "RESCHEDULED")).isEqualTo("SENT");
+
+        jdbc.update("""
+                UPDATE terminko.appointment_email_outbox SET next_attempt_at = now() - interval '1 second'
+                WHERE id = ?
+                """, firstId);
+        worker.runOnce();
+        assertThat(statusById(firstId)).isEqualTo("CANCELLED");
+        verify(mail, times(2)).send(any(SimpleMailMessage.class));
+    }
+
+    @Test
+    void doctorChangeAtSameTimeSuppressesOldConfirmation() {
+        var recipient = "changed-doctor-" + UUID.randomUUID() + "@example.com";
+        var confirmation = event(AppointmentEmailEvent.Type.CONFIRMED, recipient);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> events.publishEvent(confirmation));
+        var newDoctorId = jdbc.queryForObject("""
+                INSERT INTO terminko.doctors (full_name, address)
+                VALUES ('Dr. Petra Horvat', 'Zagreb') RETURNING id
+                """, Long.class);
+        fixtureDoctors.add(newDoctorId);
+        jdbc.update("UPDATE terminko.appointments SET doctor_id = ? WHERE id = ?",
+                newDoctorId, confirmation.appointmentId());
+
+        worker.runOnce();
+        assertThat(statusFor(recipient, "CONFIRMED")).isEqualTo("CANCELLED");
+        verifyNoInteractions(mail);
     }
 
     @Test
@@ -200,6 +283,39 @@ class AppointmentEmailTransactionTest {
         return jdbc.query("""
                 SELECT status FROM terminko.appointment_email_outbox WHERE recipient_email = ?
                 """, rs -> rs.next() ? rs.getString(1) : null, recipient);
+    }
+
+    private String statusFor(String recipient, String type) {
+        return jdbc.query("""
+                SELECT status FROM terminko.appointment_email_outbox
+                WHERE recipient_email = ? AND event_type = ? ORDER BY id DESC LIMIT 1
+                """, rs -> rs.next() ? rs.getString(1) : null, recipient, type);
+    }
+
+    private String statusById(long id) {
+        return jdbc.queryForObject("SELECT status FROM terminko.appointment_email_outbox WHERE id = ?",
+                String.class, id);
+    }
+
+    private AppointmentEmailEvent event(AppointmentEmailEvent.Type type, String recipient) {
+        var startsAt = OffsetDateTime.now(ZoneOffset.UTC).plusDays(2).withNano(0);
+        var doctorId = jdbc.queryForObject("""
+                INSERT INTO terminko.doctors (full_name, address)
+                VALUES ('Dr. Iva Novak', 'Zagreb') RETURNING id
+                """, Long.class);
+        fixtureDoctors.add(doctorId);
+        var appointmentId = jdbc.queryForObject("""
+                INSERT INTO terminko.appointments
+                    (doctor_id, patient_name, patient_email, source, status,
+                     starts_at, ends_at, local_date)
+                VALUES (?, 'Ana', ?, 'ADMIN', ?::terminko.appointment_status, ?, ?, ?)
+                RETURNING id
+                """, Long.class, doctorId, recipient,
+                type == AppointmentEmailEvent.Type.CANCELLED ? "CANCELLED" : "CONFIRMED",
+                startsAt, startsAt.plusMinutes(30), startsAt.toLocalDate());
+        fixtureAppointments.add(appointmentId);
+        return new AppointmentEmailEvent(type, recipient, "Ana", "Dr. Iva Novak",
+                startsAt, "Europe/Zagreb", appointmentId, doctorId);
     }
 
     private int countFor(String recipient) {
