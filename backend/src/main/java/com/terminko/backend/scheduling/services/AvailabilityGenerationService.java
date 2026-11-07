@@ -103,10 +103,21 @@ public class AvailabilityGenerationService {
                 toDate,
                 OffsetDateTime.now()
         );
+        if (bookings.isEmpty()) return;
+
+        var firstStart = bookings.stream().map(Appointment::getStartsAt).min(OffsetDateTime::compareTo).orElseThrow();
+        var lastEnd = bookings.stream().map(Appointment::getEndsAt).max(OffsetDateTime::compareTo).orElseThrow();
+        // Regeneration only replaces rows whose localDate is in range. An overnight
+        // window from the previous date can still cover a booking in this range.
+        var preserved = availabilityWindowRepository.findPreservedOverlappingWindows(
+                doctorId, fromDate, toDate, firstStart, lastEnd);
         for (var booking : bookings) {
             var stillAvailable = windows.stream().anyMatch(window ->
                     !window.startsAt().isAfter(booking.getStartsAt())
-                            && !window.endsAt().isBefore(booking.getEndsAt()));
+                            && !window.endsAt().isBefore(booking.getEndsAt()))
+                    || preserved.stream().anyMatch(window ->
+                    !window.getStartsAt().isAfter(booking.getStartsAt())
+                            && !window.getEndsAt().isBefore(booking.getEndsAt()));
             if (!stillAvailable) {
                 throw new BusinessValidationException(
                         "Schedule change would invalidate appointment " + booking.getId() + "."
