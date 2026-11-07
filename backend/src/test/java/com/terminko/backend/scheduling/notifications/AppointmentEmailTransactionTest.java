@@ -1,5 +1,7 @@
 package com.terminko.backend.scheduling.notifications;
 
+import com.terminko.backend.PostgresTestConfiguration;
+import org.springframework.context.annotation.Import;
 import com.terminko.backend.doctors.Doctor;
 import com.terminko.backend.doctors.DoctorRepository;
 import com.terminko.backend.scheduling.dtos.AppointmentCreateRequest;
@@ -50,6 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
+@Import(PostgresTestConfiguration.class)
 @SpringBootTest(properties = {
         "terminko.email.enabled=true",
         "terminko.email.from=termini@example.com",

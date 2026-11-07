@@ -1,5 +1,7 @@
 package com.terminko.backend.scheduling.services;
 
+import com.terminko.backend.PostgresTestConfiguration;
+import org.springframework.context.annotation.Import;
 import com.terminko.backend.doctors.Doctor;
 import com.terminko.backend.doctors.DoctorRepository;
 import com.terminko.backend.scheduling.entity.Appointment;
@@ -24,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Import(PostgresTestConfiguration.class)
 @SpringBootTest
 @Transactional
 class AvailabilityGenerationOvernightBookingIntegrationTest {

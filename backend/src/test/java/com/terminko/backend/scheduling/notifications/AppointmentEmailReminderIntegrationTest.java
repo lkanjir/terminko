@@ -1,5 +1,7 @@
 package com.terminko.backend.scheduling.notifications;
 
+import com.terminko.backend.PostgresTestConfiguration;
+import org.springframework.context.annotation.Import;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+@Import(PostgresTestConfiguration.class)
 @SpringBootTest(properties = {
         "terminko.email.enabled=true",
         "terminko.email.from=termini@example.com",

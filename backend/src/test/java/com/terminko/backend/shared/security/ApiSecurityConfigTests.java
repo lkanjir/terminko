@@ -1,5 +1,7 @@
 package com.terminko.backend.shared.security;
 
+import com.terminko.backend.PostgresTestConfiguration;
+import org.springframework.context.annotation.Import;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +23,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@Import(PostgresTestConfiguration.class)
 @SpringBootTest
 @AutoConfigureMockMvc
 class ApiSecurityConfigTests {

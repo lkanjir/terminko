@@ -1,5 +1,7 @@
 package com.terminko.backend.calls;
 
+import com.terminko.backend.PostgresTestConfiguration;
+import org.springframework.context.annotation.Import;
 import com.terminko.backend.calls.dtos.CallCreateRequest;
 import com.terminko.backend.calls.dtos.CallStatusUpdateRequest;
 import com.terminko.backend.calls.entity.CallStatus;
@@ -16,6 +18,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@Import(PostgresTestConfiguration.class)
 @SpringBootTest
 class CallStatusTimestampRoundingIntegrationTest {
     @Autowired CallService callService;

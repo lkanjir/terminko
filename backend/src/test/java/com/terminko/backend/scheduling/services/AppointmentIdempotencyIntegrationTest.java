@@ -1,5 +1,7 @@
 package com.terminko.backend.scheduling.services;
 
+import com.terminko.backend.PostgresTestConfiguration;
+import org.springframework.context.annotation.Import;
 import com.terminko.backend.doctors.Doctor;
 import com.terminko.backend.doctors.DoctorRepository;
 import com.terminko.backend.scheduling.dtos.AppointmentCreateRequest;
@@ -26,6 +28,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+@Import(PostgresTestConfiguration.class)
 @SpringBootTest
 @Transactional
 class AppointmentIdempotencyIntegrationTest {
