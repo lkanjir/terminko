@@ -11,6 +11,8 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 public interface DoctorAvailabilityWindowRepository extends JpaRepository<DoctorAvailabilityWindow, Long> {
+    List<DoctorAvailabilityWindow> findByDoctorId(Long doctorId);
+
     @Modifying
     @Query("""
         delete from DoctorAvailabilityWindow w
