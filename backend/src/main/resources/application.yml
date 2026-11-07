@@ -34,6 +34,11 @@ spring:
     default-schema: terminko
     create-schemas: true
 
+  task:
+    scheduling:
+      pool:
+        size: 3
+
   mail:
     host: ${SMTP_HOST:}
     port: ${SMTP_PORT:587}
