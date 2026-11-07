@@ -38,6 +38,8 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -60,6 +62,7 @@ class AppointmentEmailTransactionTest {
     @Autowired ApplicationEventPublisher events;
     @Autowired JdbcTemplate jdbc;
     @Autowired AppointmentEmailOutboxWorker worker;
+    @Autowired AppointmentEmailSender sender;
     @MockitoBean JavaMailSender mail;
     @Autowired MockMvc mvc;
     @Autowired DoctorRepository doctors;
@@ -166,6 +169,65 @@ class AppointmentEmailTransactionTest {
             assertThat(statusFor(recipient)).isEqualTo("SENT");
         } finally {
             releaseSend.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void expiredTrailingBatchClaimIsSentOnlyByItsNewOwner() throws Exception {
+        var firstRecipient = "batch-first-" + UUID.randomUUID() + "@example.com";
+        var secondRecipient = "batch-second-" + UUID.randomUUID() + "@example.com";
+        var first = event(AppointmentEmailEvent.Type.CONFIRMED, firstRecipient);
+        var second = event(AppointmentEmailEvent.Type.CONFIRMED, secondRecipient);
+        var transaction = new TransactionTemplate(transactionManager);
+        transaction.executeWithoutResult(status -> {
+            events.publishEvent(first);
+            events.publishEvent(second);
+        });
+
+        var sendStarted = new CountDownLatch(1);
+        var releaseFirstSend = new CountDownLatch(1);
+        var firstSendRecipient = new AtomicReference<String>();
+        var sendCount = new AtomicInteger();
+        doAnswer(invocation -> {
+            var message = invocation.getArgument(0, SimpleMailMessage.class);
+            if (sendCount.incrementAndGet() == 1) {
+                firstSendRecipient.set(message.getTo()[0]);
+                sendStarted.countDown();
+                if (!releaseFirstSend.await(5, TimeUnit.SECONDS))
+                    throw new IllegalStateException("First SMTP send timed out");
+            }
+            return null;
+        }).when(mail).send(any(SimpleMailMessage.class));
+
+        var secondWorker = new AppointmentEmailOutboxWorker(jdbc, transactionManager, sender);
+        var executor = Executors.newSingleThreadExecutor();
+        try {
+            var firstRun = executor.submit(worker::runOnce);
+            assertThat(sendStarted.await(5, TimeUnit.SECONDS)).isTrue();
+            var trailingRecipient = firstSendRecipient.get().equals(firstRecipient)
+                    ? secondRecipient : firstRecipient;
+            assertThat(statusFor(trailingRecipient)).isEqualTo("PROCESSING");
+            jdbc.update("""
+                    UPDATE terminko.appointment_email_outbox
+                    SET leased_until = now() - interval '1 second'
+                    WHERE recipient_email = ?
+                    """, trailingRecipient);
+
+            secondWorker.runOnce();
+            assertThat(statusFor(trailingRecipient)).isEqualTo("SENT");
+            releaseFirstSend.countDown();
+            firstRun.get(5, TimeUnit.SECONDS);
+
+            assertThat(statusFor(firstRecipient)).isEqualTo("SENT");
+            assertThat(statusFor(secondRecipient)).isEqualTo("SENT");
+            var sentMessages = org.mockito.ArgumentCaptor.forClass(SimpleMailMessage.class);
+            verify(mail, times(2)).send(sentMessages.capture());
+            assertThat(sentMessages.getAllValues().stream().map(message -> message.getTo()[0]))
+                    .containsExactlyInAnyOrder(firstRecipient, secondRecipient);
+            assertThat(attemptsFor(trailingRecipient)).isEqualTo(2);
+        } finally {
+            releaseFirstSend.countDown();
             executor.shutdownNow();
         }
     }

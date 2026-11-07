@@ -65,6 +65,10 @@ public class AppointmentEmailOutboxWorker {
                     FOR UPDATE OF a
                     """, Long.class, email.appointmentId(), email.event().startsAt(),
                     email.event().patientEmail(), email.doctorId());
+            // The batch claim may have expired while earlier emails were sent. Lock the
+            // outbox row only after the appointment row to preserve the lock order.
+            // A second worker can then neither reclaim nor send this row during SMTP.
+            if (!ownsUnexpiredClaim(email.id(), token)) return;
             if (current.isEmpty()) {
                 jdbc.update("""
                         UPDATE terminko.appointment_email_outbox
@@ -77,6 +81,15 @@ public class AppointmentEmailOutboxWorker {
             sender.send(email.event());
             markSent(email.id(), token);
         });
+    }
+
+    private boolean ownsUnexpiredClaim(long id, UUID token) {
+        return !jdbc.queryForList("""
+                SELECT id FROM terminko.appointment_email_outbox
+                WHERE id = ? AND status = 'PROCESSING' AND lease_token = ?
+                  AND leased_until > clock_timestamp()
+                FOR UPDATE
+                """, Long.class, id, token).isEmpty();
     }
 
     private void markSent(long id, UUID token) {
