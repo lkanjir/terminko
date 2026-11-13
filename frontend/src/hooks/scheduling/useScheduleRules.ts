@@ -1,10 +1,18 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import { availabilityPath } from "../../services/scheduling/availabilityService";
 import { scheduleRuleService } from "../../services/scheduling/scheduleRuleService";
 import type { CreateDoctorScheduleRulePayload, UpdateDoctorScheduleRulePayload } from "../../types/scheduling/doctorScheduleRule";
-import type { CreateDoctorScheduleRuleGroupPayload } from "../../types/scheduling/doctorScheduleRuleGroup";
+import type { CreateDoctorScheduleRuleGroupPayload, UpdateDoctorScheduleRuleGroupPayload } from "../../types/scheduling/doctorScheduleRuleGroup";
 const ruleGroupsKey = (doctorId: number | null) => ["doctors", doctorId, "schedule-rule-groups"];
 const rulesKey = (doctorId: number | null) => ["doctors", doctorId, "schedule-rules"];
+
+async function refreshRuleGroupsAndRules(queryClient: QueryClient, doctorId: number) {
+    await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ruleGroupsKey(doctorId) }),
+        queryClient.invalidateQueries({ queryKey: rulesKey(doctorId) }),
+    ]);
+}
 
 export function useRuleGroups(doctorId: number | null) {
     return useQuery({
@@ -20,6 +28,31 @@ export function useCreateRuleGroup(doctorId: number) {
         mutationFn: (payload: CreateDoctorScheduleRuleGroupPayload) =>
             scheduleRuleService.createRuleGroup(doctorId, payload),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: ruleGroupsKey(doctorId) }),
+    });
+}
+
+export function useUpdateRuleGroup(doctorId: number) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ groupId, payload }: { groupId: number; payload: UpdateDoctorScheduleRuleGroupPayload }) =>
+            scheduleRuleService.updateRuleGroup(doctorId, groupId, payload),
+        onSettled: (_result, error) => {
+            if (!error || (isAxiosError(error) && error.response?.status === 404)) {
+                return refreshRuleGroupsAndRules(queryClient, doctorId);
+            }
+        },
+    });
+}
+
+export function useDeleteRuleGroup(doctorId: number) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (groupId: number) => scheduleRuleService.deleteRuleGroup(doctorId, groupId),
+        onSettled: (_result, error) => {
+            if (!error || (isAxiosError(error) && error.response?.status === 404)) {
+                return refreshRuleGroupsAndRules(queryClient, doctorId);
+            }
+        },
     });
 }
 

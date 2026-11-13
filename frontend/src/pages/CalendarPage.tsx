@@ -15,7 +15,16 @@ import { useDoctors } from "../hooks/useDoctors";
 import { useAvailability } from "../hooks/scheduling/useAvailability";
 import { DoctorDeactivationAppointments } from "../features/calendar/DoctorDeactivationAppointments";
 import { useAppointments, useCreateAppointment, useUpdateAppointmentStatus } from "../hooks/scheduling/useAppointments";
-import { useCreateRule, useCreateRuleGroup, useDeleteRule, useRuleGroups, useRules, useUpdateRule } from "../hooks/scheduling/useScheduleRules";
+import {
+  useCreateRule,
+  useCreateRuleGroup,
+  useDeleteRule,
+  useDeleteRuleGroup,
+  useRuleGroups,
+  useRules,
+  useUpdateRule,
+  useUpdateRuleGroup,
+} from "../hooks/scheduling/useScheduleRules";
 import { useDeleteOverride, useOverrides, useUpdateOverride, useUpdateOverrideRange } from "../hooks/scheduling/useScheduleOverrides";
 import type { Doctor } from "../types/doctor";
 import type { Appointment, AppointmentStatus } from "../types/scheduling/appointment";
@@ -168,6 +177,8 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
   const [draftAppointmentActive, setDraftAppointmentActive] = useState(false);
   const [appointmentError, setAppointmentError] = useState<string | null>(null);
   const [newGroupName, setNewGroupName] = useState("");
+  const [renameGroupName, setRenameGroupName] = useState<string | null>(null);
+  const [ruleGroupError, setRuleGroupError] = useState<string | null>(null);
 
   const ruleGroupsQuery = useRuleGroups(activeDoctorId);
   const rulesQuery = useRules(activeDoctorId);
@@ -191,11 +202,18 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
   const updateRule = useUpdateRule(activeDoctorId ?? 0);
   const deleteRule = useDeleteRule(activeDoctorId ?? 0);
   const createRuleGroup = useCreateRuleGroup(activeDoctorId ?? 0);
+  const updateRuleGroup = useUpdateRuleGroup(activeDoctorId ?? 0);
+  const deleteRuleGroup = useDeleteRuleGroup(activeDoctorId ?? 0);
   const updateOverride = useUpdateOverride(activeDoctorId ?? 0);
   const updateOverrideRange = useUpdateOverrideRange(activeDoctorId ?? 0);
   const deleteOverride = useDeleteOverride(activeDoctorId ?? 0);
   const createAppointment = useCreateAppointment();
   const updateAppointmentStatus = useUpdateAppointmentStatus();
+  const ruleGroups = ruleGroupsQuery.data ?? [];
+  const selectedRuleGroup = ruleGroups.find((group) => String(group.id) === ruleForm.groupId);
+  const ruleGroupUnavailable = ruleForm.groupId !== "" && ruleGroupsQuery.isSuccess && !selectedRuleGroup;
+  const ruleGroupPending = createRuleGroup.isPending || updateRuleGroup.isPending || deleteRuleGroup.isPending;
+  const ruleWritePending = createRule.isPending || updateRule.isPending || deleteRule.isPending;
 
   const queriedAppointment = appointmentsQuery.data?.find((appointment) => appointment.id === selectedAppointmentId) ?? null;
   const selectedAppointment = queriedAppointment ?? (
@@ -257,6 +275,10 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
       return;
     }
 
+    if (ruleGroupPending || ruleWritePending) {
+      return;
+    }
+
     const start = DateTime.fromJSDate(arg.start).setZone(doctorZone);
     const end = DateTime.fromJSDate(arg.end).setZone(doctorZone);
     const localDate = start.toISODate() ?? currentDate;
@@ -265,6 +287,8 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
 
     setInspectorTab("rule");
     setEditingRuleId(null);
+    setRenameGroupName(null);
+    setRuleGroupError(null);
     setDraftRuleActive(true);
     setSelectedOverrideId(null);
     setSelectedAppointmentId(null);
@@ -340,10 +364,16 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
   }
 
   function editRule(rule: DoctorScheduleRule) {
+    if (ruleGroupPending || ruleWritePending) {
+      return;
+    }
+
     const dates = rule.dates.length > 0 ? rule.dates : [rule.dtstartDate];
     const weekdays = parseWeeklyDays(rule.rrule) ?? [weekdayForDate(rule.dtstartDate, doctorZone)];
     setInspectorTab("rule");
     setEditingRuleId(rule.id);
+    setRenameGroupName(null);
+    setRuleGroupError(null);
     setDraftRuleActive(false);
     setSelectedAppointmentId(null);
     setSelectedAppointmentSnapshot(null);
@@ -455,7 +485,7 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
   async function handleRuleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (activeDoctorId == null) {
+    if (activeDoctorId == null || ruleGroupPending || ruleWritePending || ruleGroupUnavailable || renameGroupName != null) {
       return;
     }
 
@@ -482,7 +512,7 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
   }
 
   async function handleDeleteRule() {
-    if (editingRuleId == null || !window.confirm("Delete this schedule rule?")) {
+    if (editingRuleId == null || ruleGroupPending || ruleWritePending || !window.confirm("Delete this schedule rule?")) {
       return;
     }
 
@@ -492,17 +522,78 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
   }
 
   async function handleCreateGroup() {
-    if (activeDoctorId == null || newGroupName.trim() === "") {
+    const name = newGroupName.trim();
+    if (!isAdmin || activeDoctorId == null || ruleGroupPending || ruleWritePending || !name) {
       return;
     }
 
-    const group = await createRuleGroup.mutateAsync({ name: newGroupName.trim() });
-    setRuleForm((prev) => ({ ...prev, groupId: String(group.id) }));
-    setNewGroupName("");
+    setRuleGroupError(null);
+    try {
+      const group = await createRuleGroup.mutateAsync({ name });
+      setRuleForm((prev) => ({ ...prev, groupId: String(group.id) }));
+      setNewGroupName("");
+    } catch (error) {
+      setRuleGroupError(apiErrorMessage(error, "Could not create the group."));
+    }
+  }
+
+  async function handleRenameGroup() {
+    const name = renameGroupName?.trim();
+    if (!isAdmin || !selectedRuleGroup || ruleGroupPending || ruleWritePending || !name) {
+      return;
+    }
+
+    setRuleGroupError(null);
+    try {
+      await updateRuleGroup.mutateAsync({ groupId: selectedRuleGroup.id, payload: { name } });
+      setRenameGroupName(null);
+    } catch (error) {
+      if (isAxiosError(error) && error.response?.status === 404) {
+        clearRuleGroupSelection(selectedRuleGroup.id);
+      }
+      setRuleGroupError(apiErrorMessage(error, "Could not rename the group."));
+    }
+  }
+
+  async function handleDeleteGroup() {
+    if (!isAdmin || !selectedRuleGroup || ruleGroupPending || ruleWritePending) {
+      return;
+    }
+    if (!window.confirm(`Delete the group "${selectedRuleGroup.name}"? Its rules will become ungrouped and active rules will stay active.`)) {
+      return;
+    }
+
+    setRuleGroupError(null);
+    try {
+      await deleteRuleGroup.mutateAsync(selectedRuleGroup.id);
+      clearRuleGroupSelection(selectedRuleGroup.id);
+    } catch (error) {
+      if (isAxiosError(error) && error.response?.status === 404) {
+        clearRuleGroupSelection(selectedRuleGroup.id);
+      }
+      setRuleGroupError(apiErrorMessage(error, "Could not delete the group."));
+    }
+  }
+
+  function clearRuleGroupSelection(groupId: number) {
+    setRuleForm((prev) => prev.groupId === String(groupId) ? { ...prev, groupId: "" } : prev);
+    setRenameGroupName(null);
+  }
+
+  function handleRuleGroupChange(groupId: string) {
+    updateRuleForm("groupId", groupId);
+    setRenameGroupName(null);
+    setRuleGroupError(null);
   }
 
   function clearRuleForm() {
+    if (ruleGroupPending || ruleWritePending) {
+      return;
+    }
+
     setEditingRuleId(null);
+    setRenameGroupName(null);
+    setRuleGroupError(null);
     setDraftRuleActive(false);
     setRuleForm(emptyRuleFormValues(currentDate, doctorZone));
     setNewDateValue(currentDate);
@@ -770,9 +861,17 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
                 <div className="grid gap-2">
                   <label className="grid gap-1 text-sm font-medium text-slate-700">
                     Group
-                    <select value={ruleForm.groupId} onChange={(event) => updateRuleForm("groupId", event.target.value)} className="rounded border border-slate-300 px-3 py-2">
+                    <select
+                      value={ruleForm.groupId}
+                      onChange={(event) => handleRuleGroupChange(event.target.value)}
+                      disabled={ruleGroupPending || ruleWritePending}
+                      className="rounded border border-slate-300 px-3 py-2"
+                    >
                       <option value="">No group</option>
-                      {(ruleGroupsQuery.data ?? []).map((group) => (
+                      {ruleForm.groupId !== "" && !selectedRuleGroup && (
+                        <option value={ruleForm.groupId} disabled>{ruleGroupUnavailable ? "Group unavailable" : "Loading group…"}</option>
+                      )}
+                      {ruleGroups.map((group) => (
                         <option key={group.id} value={group.id}>
                           {group.name}
                         </option>
@@ -780,17 +879,89 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
                     </select>
                   </label>
 
-                  <div className="grid grid-cols-[1fr_auto] gap-2">
-                    <input
-                      value={newGroupName}
-                      onChange={(event) => setNewGroupName(event.target.value)}
-                      placeholder="New group"
-                      className="rounded border border-slate-300 px-3 py-2 text-sm"
-                    />
-                    <button type="button" onClick={() => void handleCreateGroup()} className="rounded bg-slate-800 px-3 py-2 text-sm font-semibold text-white">
-                      Add
-                    </button>
-                  </div>
+                  {selectedRuleGroup && (
+                    renameGroupName == null ? (
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRuleGroupError(null);
+                            setRenameGroupName(selectedRuleGroup.name);
+                          }}
+                          disabled={ruleGroupPending || ruleWritePending}
+                          className="rounded border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                        >
+                          Rename group
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteGroup()}
+                          disabled={ruleGroupPending || ruleWritePending}
+                          className="rounded border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                        >
+                          Delete group
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="grid gap-2 rounded border border-slate-200 p-3">
+                        <label className="grid gap-1 text-sm font-medium text-slate-700">
+                          Group name
+                          <input
+                            value={renameGroupName}
+                            onChange={(event) => setRenameGroupName(event.target.value)}
+                            maxLength={200}
+                            disabled={ruleGroupPending}
+                            className="rounded border border-slate-300 px-3 py-2"
+                          />
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void handleRenameGroup()}
+                            disabled={ruleGroupPending || !renameGroupName.trim() || renameGroupName.trim() === selectedRuleGroup.name}
+                            className="rounded bg-slate-800 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                          >
+                            Save group name
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRenameGroupName(null);
+                              setRuleGroupError(null);
+                            }}
+                            disabled={ruleGroupPending}
+                            className="rounded border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"
+                          >
+                            Cancel rename
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  )}
+
+                  {renameGroupName == null && (
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                      <input
+                        value={newGroupName}
+                        onChange={(event) => setNewGroupName(event.target.value)}
+                        aria-label="New group name"
+                        placeholder="New group"
+                        maxLength={200}
+                        disabled={activeDoctorId == null || ruleGroupPending || ruleWritePending}
+                        className="rounded border border-slate-300 px-3 py-2 text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleCreateGroup()}
+                        disabled={activeDoctorId == null || ruleGroupPending || ruleWritePending || !newGroupName.trim()}
+                        className="rounded bg-slate-800 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  )}
+                  {ruleGroupUnavailable && <p className="text-sm text-amber-800">Choose another group or select No group.</p>}
+                  {ruleGroupError && <p role="alert" className="text-sm text-red-700">{ruleGroupError}</p>}
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-sm">
@@ -857,11 +1028,11 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
                 />
 
                 <div className="grid grid-cols-[1fr_auto] gap-2">
-                  <button type="submit" disabled={createRule.isPending || updateRule.isPending || activeDoctorId == null} className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300">
+                  <button type="submit" disabled={ruleWritePending || ruleGroupPending || ruleGroupUnavailable || renameGroupName != null || activeDoctorId == null} className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300">
                     {editingRuleId == null ? "Create rule" : "Save rule"}
                   </button>
                   {editingRuleId != null && (
-                    <button type="button" onClick={() => void handleDeleteRule()} className="rounded border border-red-200 px-3 py-2 text-red-700 hover:bg-red-50">
+                    <button type="button" onClick={() => void handleDeleteRule()} disabled={ruleWritePending || ruleGroupPending} className="rounded border border-red-200 px-3 py-2 text-red-700 hover:bg-red-50 disabled:opacity-50">
                       <TrashIcon color="#b91c1c" />
                     </button>
                   )}
