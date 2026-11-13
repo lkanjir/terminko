@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { isAxiosError } from "axios";
+import { Link } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
 import { AddIcon, DoctorsIcon, ModifyIcon, MorePeopleIcon, SunshadeIcon, TrashIcon } from "../components/icons";
 import Modal from "../components/ui/Modal";
@@ -7,11 +9,12 @@ import DashboardPageHeader from "../components/ui/DashboardPageHeader";
 import type { DashboardCardItem } from "../components/ui/DashboardCardsSection";
 import DashboardCardsSection from "../components/ui/DashboardCardsSection";
 import DataTable, { type DataTableColumn } from "../components/ui/DataTable";
-import { useCreateDoctor, useDeleteDoctor, useDoctors, useUpdateDoctor } from "../hooks/useDoctors";
+import { useCreateDoctor, useDeleteDoctor, useDoctors, useUpdateDoctor, useUpdateDoctorActive } from "../hooks/useDoctors";
 import { useSpecializations } from "../hooks/useSpecializations";
 import type { Doctor } from "../types/doctor";
 import Loader from "../components/ui/Loader";
 import CouldntLoad from "../components/ui/CouldntLoad";
+import InfoLabel from "../components/ui/InfoLabel";
 
 const DoctorsPage = () => {
   const { isAdmin } = useAuth();
@@ -20,12 +23,14 @@ const DoctorsPage = () => {
   const createDoctor = useCreateDoctor();
   const updateDoctor = useUpdateDoctor();
   const deleteDoctor = useDeleteDoctor();
+  const updateDoctorActive = useUpdateDoctorActive();
 
   const doctors = doctorsQuery.data ?? [];
   const specializations = specializationsQuery.data ?? [];
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
+  const [activationError, setActivationError] = useState<{ doctor: Doctor; message: string; reviewBookings: boolean } | null>(null);
 
   const cardData: DashboardCardItem[] = [
     { title: "Total Doctors", value: doctors.length, icon: <MorePeopleIcon color="#1D4ED8" />, colorBg: "#F5FBFF" },
@@ -74,6 +79,29 @@ const DoctorsPage = () => {
     await deleteDoctor.mutateAsync(id);
   }
 
+  async function handleToggleActive(doctor: Doctor) {
+    if (!isAdmin || updateDoctorActive.isPending) {
+      return;
+    }
+
+    const active = !doctor.isActive;
+    if (!active && !window.confirm(`Deactivate ${doctor.fullName} and block new bookings?`)) {
+      return;
+    }
+    setActivationError(null);
+
+    try {
+      await updateDoctorActive.mutateAsync({ id: doctor.id, active });
+    } catch (error) {
+      const response = isAxiosError<{ message?: string }>(error) ? error.response : undefined;
+      setActivationError({
+        doctor,
+        message: response?.data?.message ?? "Could not change the doctor's status.",
+        reviewBookings: !active && response?.status === 400,
+      });
+    }
+  }
+
   const doctorColumns: DataTableColumn<Doctor>[] = [
     {
       id: "fullName",
@@ -81,10 +109,10 @@ const DoctorsPage = () => {
       widthClassName: "w-[16%]",
       cellClassName: "font-semibold",
       render: (doctor) => (
-        <>
-          <div className={["mt-2 mr-2 float-left h-2 w-2 rounded-full", doctor.isActive ? "bg-green-500" : "bg-red-500"].join(" ")}></div>
-          {doctor.fullName}
-        </>
+        <div className="grid justify-items-start gap-1">
+          <span>{doctor.fullName}</span>
+          <InfoLabel label={doctor.isActive ? "Active" : "Inactive"} tone={doctor.isActive ? "success" : "neutral"} />
+        </div>
       ),
     },
     {
@@ -135,7 +163,16 @@ const DoctorsPage = () => {
       header: "Actions",
       widthClassName: "w-[10%]",
       render: (doctor) => (
-        <div className="flex justify-start gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleToggleActive(doctor)}
+            disabled={updateDoctorActive.isPending}
+            aria-label={`${doctor.isActive ? "Deactivate" : "Activate"} ${doctor.fullName}`}
+            className="rounded border border-slate-300 px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-50"
+          >
+            {doctor.isActive ? "Deactivate" : "Activate"}
+          </button>
           <button type="button" className="cursor-pointer rounded p-1 transition hover:bg-blue-200" onClick={() => openEditModal(doctor)}>
             <ModifyIcon />
           </button>
@@ -172,6 +209,17 @@ const DoctorsPage = () => {
       />
 
       <DashboardCardsSection cards={cardData} />
+
+      {isAdmin && activationError && (
+        <div className="grid justify-items-start gap-2 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <p role="alert"><strong>{activationError.doctor.fullName}</strong> — {activationError.message}</p>
+          {activationError.reviewBookings && (
+            <Link className="font-semibold underline" to={`/calendar?doctorId=${activationError.doctor.id}&reviewBookings=true`}>
+              Review appointments before deactivating
+            </Link>
+          )}
+        </div>
+      )}
 
       <DataTable data={doctors} columns={isAdmin ? doctorColumns : doctorColumns.filter((column) => column.id !== "actions")} getRowKey={(doctor) => doctor.id} tableMinWidthClassName="min-w-[1120px]" />
 

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { isAxiosError } from "axios";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
@@ -8,10 +8,12 @@ import rrulePlugin from "@fullcalendar/rrule";
 import luxonPlugin from "@fullcalendar/luxon3";
 import type { DateSelectArg, DatesSetArg, EventClickArg } from "@fullcalendar/core";
 import { DateTime } from "luxon";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
 import { AddIcon, CalendarIcon, TrashIcon } from "../components/icons";
 import { useDoctors } from "../hooks/useDoctors";
 import { useAvailability } from "../hooks/scheduling/useAvailability";
+import { DoctorDeactivationAppointments } from "../features/calendar/DoctorDeactivationAppointments";
 import { useAppointments, useCreateAppointment, useUpdateAppointmentStatus } from "../hooks/scheduling/useAppointments";
 import { useCreateRule, useCreateRuleGroup, useDeleteRule, useRuleGroups, useRules, useUpdateRule } from "../hooks/scheduling/useScheduleRules";
 import { useDeleteOverride, useOverrides, useUpdateOverride, useUpdateOverrideRange } from "../hooks/scheduling/useScheduleOverrides";
@@ -53,6 +55,11 @@ const DEFAULT_ZONE = "Europe/Zagreb";
 
 type VisibleRange = ReturnType<typeof toVisibleRange> & {
   viewType: string;
+};
+
+type CalendarPosition = {
+  date: string;
+  view: string;
 };
 
 type InspectorTab = "rule" | "override" | "appointment";
@@ -104,18 +111,47 @@ function apiErrorMessage(error: unknown, fallback: string) {
 }
 
 export default function CalendarPage() {
-  const { isAdmin } = useAuth();
+  const [searchParams] = useSearchParams();
+  const requestedDoctorId = Number(searchParams.get("doctorId"));
   const doctorsQuery = useDoctors();
   const doctors = useMemo(() => doctorsQuery.data ?? [], [doctorsQuery.data]);
-  const [selectedDoctorId, setSelectedDoctorId] = useState<number | null>(null);
-  const activeDoctorId = selectedDoctorId ?? doctors[0]?.id ?? null;
-  const doctor = selectedDoctor(doctors, activeDoctorId);
+  const doctor = selectedDoctor(doctors, requestedDoctorId) ?? doctors.find((item) => item.isActive) ?? doctors[0] ?? null;
+  const [calendarPosition, setCalendarPosition] = useState<CalendarPosition | null>(null);
+
+  return (
+    <DoctorCalendar
+      key={doctor?.id}
+      doctor={doctor}
+      doctors={doctors}
+      calendarPosition={calendarPosition}
+      onCalendarPositionChange={setCalendarPosition}
+    />
+  );
+}
+
+type DoctorCalendarProps = {
+  doctor: Doctor | null;
+  doctors: Doctor[];
+  calendarPosition: CalendarPosition | null;
+  onCalendarPositionChange: (position: CalendarPosition) => void;
+};
+
+function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionChange }: DoctorCalendarProps) {
+  const { isAdmin } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedDoctorId = Number(searchParams.get("doctorId"));
+  const activeDoctorId = doctor?.id ?? null;
+  const canBook = doctor?.isActive === true;
+  const reviewBookings = isAdmin && doctor != null && doctor.id === requestedDoctorId && searchParams.get("reviewBookings") === "true";
   const doctorZone = doctor?.timeZone ?? DEFAULT_ZONE;
   const currentDate = todayInZone(doctorZone);
+  const calendarRef = useRef<FullCalendar>(null);
+  const inspectorRef = useRef<HTMLDivElement>(null);
+  const [initialPosition] = useState(calendarPosition);
 
   const [visibleRange, setVisibleRange] = useState<VisibleRange | null>(null);
-  const [selectedInspectorTab, setInspectorTab] = useState<InspectorTab>("rule");
-  const inspectorTab = isAdmin ? selectedInspectorTab : "appointment";
+  const [selectedInspectorTab, setInspectorTab] = useState<InspectorTab | null>(null);
+  const inspectorTab = isAdmin ? selectedInspectorTab ?? (reviewBookings ? "appointment" : "rule") : "appointment";
   const [showRules, setShowRules] = useState(true);
   const [showOverrides, setShowOverrides] = useState(true);
   const [showAppointments, setShowAppointments] = useState(true);
@@ -126,7 +162,7 @@ export default function CalendarPage() {
   const [newDateValue, setNewDateValue] = useState(currentDate);
   const [overrideForm, setOverrideForm] = useState<OverrideFormValues>(() => defaultOverrideForm(currentDate));
   const [selectedOverrideId, setSelectedOverrideId] = useState<number | null>(null);
-  const [appointmentForm, setAppointmentForm] = useState<AppointmentFormValues>(() => emptyAppointmentFormValues(currentDate, 30));
+  const [appointmentForm, setAppointmentForm] = useState<AppointmentFormValues>(() => emptyAppointmentFormValues(currentDate, doctor?.defaultAppointmentMinutes ?? 30));
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<number | null>(null);
   const [selectedAppointmentSnapshot, setSelectedAppointmentSnapshot] = useState<Appointment | null>(null);
   const [draftAppointmentActive, setDraftAppointmentActive] = useState(false);
@@ -148,7 +184,7 @@ export default function CalendarPage() {
     to: visibleRange?.toDateTime ?? null,
     durationMinutes: doctor?.defaultAppointmentMinutes,
     limit: 200,
-    enabled: activeDoctorId != null && showAvailability && visibleRange?.viewType !== "dayGridMonth",
+    enabled: canBook && showAvailability && visibleRange?.viewType !== "dayGridMonth",
   });
 
   const createRule = useCreateRule(activeDoctorId ?? 0);
@@ -162,15 +198,19 @@ export default function CalendarPage() {
   const updateAppointmentStatus = useUpdateAppointmentStatus();
 
   const queriedAppointment = appointmentsQuery.data?.find((appointment) => appointment.id === selectedAppointmentId) ?? null;
-  const selectedAppointment = queriedAppointment ?? (selectedAppointmentSnapshot?.id === selectedAppointmentId ? selectedAppointmentSnapshot : null);
+  const selectedAppointment = queriedAppointment ?? (
+    selectedAppointmentSnapshot?.id === selectedAppointmentId && selectedAppointmentSnapshot?.doctorId === activeDoctorId
+      ? selectedAppointmentSnapshot
+      : null
+  );
 
   const calendarEvents = [
-    ...(showAvailability ? mapAvailabilityToEvents(availabilityQuery.data ?? []) : []),
+    ...(canBook && showAvailability ? mapAvailabilityToEvents(availabilityQuery.data ?? []) : []),
     ...(showRules ? mapRulesToEvents(rulesQuery.data ?? []) : []),
     ...(showOverrides ? mapOverridesToEvents(overridesQuery.data ?? []) : []),
     ...(showAppointments ? mapAppointmentsToEvents(appointmentsQuery.data ?? []) : []),
     ...(draftRuleActive && inspectorTab === "rule" && editingRuleId == null ? mapDraftRuleToEvents(ruleForm) : []),
-    ...(draftAppointmentActive && inspectorTab === "appointment" && selectedAppointmentId == null ? mapDraftAppointmentToEvents(appointmentForm, doctorZone) : []),
+    ...(canBook && draftAppointmentActive && inspectorTab === "appointment" && selectedAppointmentId == null ? mapDraftAppointmentToEvents(appointmentForm, doctorZone) : []),
   ];
 
   const loadingCalendar =
@@ -180,22 +220,20 @@ export default function CalendarPage() {
     (showAvailability && availabilityQuery.isLoading);
 
   function handleDoctorChange(event: ChangeEvent<HTMLSelectElement>) {
-    const value = event.target.value;
-    const nextDoctorId = value ? Number(value) : null;
-    const nextDoctor = selectedDoctor(doctors, nextDoctorId);
-    const nextCurrentDate = todayInZone(nextDoctor?.timeZone ?? DEFAULT_ZONE);
-    setSelectedDoctorId(nextDoctorId);
-    setEditingRuleId(null);
-    setSelectedOverrideId(null);
-    setDraftRuleActive(false);
-    setSelectedAppointmentId(null);
-    setSelectedAppointmentSnapshot(null);
-    setDraftAppointmentActive(false);
-    setAppointmentError(null);
-    setAppointmentForm(emptyAppointmentFormValues(nextCurrentDate, nextDoctor?.defaultAppointmentMinutes ?? 30));
+    const nextDoctorId = event.target.value;
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete("reviewBookings");
+      next.set("doctorId", nextDoctorId);
+      return next;
+    }, { replace: true });
   }
 
   function handleDatesSet(arg: DatesSetArg) {
+    const date = DateTime.fromJSDate(arg.view.calendar.getDate(), { zone: doctorZone }).toISODate();
+    if (date && (date !== calendarPosition?.date || arg.view.type !== calendarPosition?.view)) {
+      onCalendarPositionChange({ date, view: arg.view.type });
+    }
     setVisibleRange({
       ...toVisibleRange(arg.start, arg.end, doctorZone),
       viewType: arg.view.type,
@@ -246,6 +284,10 @@ export default function CalendarPage() {
   }
 
   function applyAppointmentSelection(arg: DateSelectArg) {
+    if (!canBook) {
+      return;
+    }
+
     const start = DateTime.fromJSDate(arg.start).setZone(doctorZone);
     const end = DateTime.fromJSDate(arg.end).setZone(doctorZone);
     const localDate = start.toISODate() ?? currentDate;
@@ -548,6 +590,11 @@ export default function CalendarPage() {
       return;
     }
 
+    if (!canBook) {
+      setAppointmentError("This doctor is inactive and cannot accept new appointments.");
+      return;
+    }
+
     const validationError = validateAppointmentForm(appointmentForm);
     if (validationError) {
       setAppointmentError(validationError);
@@ -609,10 +656,10 @@ export default function CalendarPage() {
           <label className="grid gap-1 text-sm font-medium text-slate-700">
             Doctor
             <select value={activeDoctorId ?? ""} onChange={handleDoctorChange} className="rounded border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm">
-              <option value="">Select doctor</option>
+              <option value="" disabled>Select doctor</option>
               {doctors.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.fullName}
+                  {item.fullName}{item.isActive ? "" : " (inactive)"}
                 </option>
               ))}
             </select>
@@ -628,6 +675,19 @@ export default function CalendarPage() {
         </div>
       </header>
 
+      {reviewBookings && doctor && (
+        <DoctorDeactivationAppointments
+          key={doctor.id}
+          doctor={doctor}
+          onSelect={(appointment) => {
+            setShowAppointments(true);
+            calendarRef.current?.getApi().gotoDate(appointment.startsAt);
+            editAppointment(appointment);
+            inspectorRef.current?.scrollIntoView({ block: "nearest" });
+          }}
+        />
+      )}
+
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
         <div className="min-w-0 rounded-lg bg-white p-3 shadow-lg">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
@@ -635,7 +695,7 @@ export default function CalendarPage() {
               <ToggleButton label="Rules" checked={showRules} onChange={setShowRules} />
               <ToggleButton label="Overrides" checked={showOverrides} onChange={setShowOverrides} />
               <ToggleButton label="Appointments" checked={showAppointments} onChange={setShowAppointments} />
-              <ToggleButton label="Availability" checked={showAvailability} onChange={setShowAvailability} />
+              {canBook && <ToggleButton label="Availability" checked={showAvailability} onChange={setShowAvailability} />}
             </div>
 
             <div className="text-sm text-slate-500">
@@ -644,12 +704,14 @@ export default function CalendarPage() {
           </div>
 
           <FullCalendar
+            ref={calendarRef}
             plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, rrulePlugin, luxonPlugin]}
-            initialView="timeGridWeek"
+            initialDate={initialPosition?.date}
+            initialView={initialPosition?.view ?? "timeGridWeek"}
             timeZone={doctorZone}
             firstDay={1}
             nowIndicator
-            selectable
+            selectable={inspectorTab === "appointment" ? canBook : isAdmin}
             selectMirror
             allDaySlot
             slotMinTime="06:00:00"
@@ -669,7 +731,7 @@ export default function CalendarPage() {
         </div>
 
         <aside className="grid content-start gap-4">
-          <div className="rounded-lg bg-white p-4 shadow-lg">
+          <div ref={inspectorRef} className="rounded-lg bg-white p-4 shadow-lg">
             {isAdmin && (
               <div className="grid grid-cols-3 rounded border border-slate-200 bg-slate-50 p-1 text-sm font-semibold">
                 <button
@@ -896,6 +958,12 @@ export default function CalendarPage() {
                   </div>
                 )}
 
+                {!canBook && selectedAppointmentId == null && doctor && (
+                  <p className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    This doctor is inactive and cannot accept new appointments.
+                  </p>
+                )}
+
                 <div className="grid grid-cols-2 gap-3">
                   <label className="grid gap-1 text-sm font-medium text-slate-700">
                     Date
@@ -904,7 +972,7 @@ export default function CalendarPage() {
                       value={appointmentForm.localDate}
                       onChange={(event) => updateAppointmentForm("localDate", event.target.value)}
                       required
-                      disabled={selectedAppointmentId != null}
+                      disabled={selectedAppointmentId != null || !canBook}
                       className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                     />
                   </label>
@@ -915,7 +983,7 @@ export default function CalendarPage() {
                       value={appointmentForm.startTime}
                       onChange={(event) => updateAppointmentForm("startTime", event.target.value)}
                       required
-                      disabled={selectedAppointmentId != null}
+                      disabled={selectedAppointmentId != null || !canBook}
                       className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                     />
                   </label>
@@ -931,7 +999,7 @@ export default function CalendarPage() {
                     value={appointmentForm.durationMinutes}
                     onChange={(event) => updateAppointmentForm("durationMinutes", Number(event.target.value))}
                     required
-                    disabled={selectedAppointmentId != null}
+                    disabled={selectedAppointmentId != null || !canBook}
                     className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                   />
                 </label>
@@ -942,7 +1010,7 @@ export default function CalendarPage() {
                     <input
                       value={appointmentForm.patientName}
                       onChange={(event) => updateAppointmentForm("patientName", event.target.value)}
-                      disabled={selectedAppointmentId != null}
+                      disabled={selectedAppointmentId != null || !canBook}
                       className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                     />
                   </label>
@@ -951,7 +1019,7 @@ export default function CalendarPage() {
                     <input
                       value={appointmentForm.patientPhone}
                       onChange={(event) => updateAppointmentForm("patientPhone", event.target.value)}
-                      disabled={selectedAppointmentId != null}
+                      disabled={selectedAppointmentId != null || !canBook}
                       className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                     />
                   </label>
@@ -963,7 +1031,7 @@ export default function CalendarPage() {
                     value={appointmentForm.reason}
                     onChange={(event) => updateAppointmentForm("reason", event.target.value)}
                     rows={3}
-                    disabled={selectedAppointmentId != null}
+                    disabled={selectedAppointmentId != null || !canBook}
                     className="resize-none rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                   />
                 </label>
@@ -973,7 +1041,7 @@ export default function CalendarPage() {
                 {selectedAppointmentId == null ? (
                   <button
                     type="submit"
-                    disabled={createAppointment.isPending || activeDoctorId == null}
+                    disabled={createAppointment.isPending || !canBook}
                     className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300"
                   >
                     Book appointment
