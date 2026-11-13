@@ -6,6 +6,7 @@ import type {
     UpdateAppointmentDetailsPayload,
     UpdateAppointmentStatusPayload,
 } from "../../types/scheduling/appointment";
+import type { AppointmentEmailNotification } from "../../types/scheduling/appointmentEmailNotification";
 import api from "../api";
 
 export const appointmentPath="/appointments";
@@ -27,5 +28,8 @@ export const appointmentService = {
     },
     updateDetails(id: number, payload: UpdateAppointmentDetailsPayload): Promise<Appointment> {
         return api.put<Appointment>(`${appointmentPath}/${id}/details`, payload).then((response) => response.data);
+    },
+    getEmailNotifications(id: number): Promise<AppointmentEmailNotification[]> {
+        return api.get<AppointmentEmailNotification[]>(`${appointmentPath}/${id}/email-notifications`).then((response) => response.data);
     },
 }

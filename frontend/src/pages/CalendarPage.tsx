@@ -16,6 +16,7 @@ import { useAvailability } from "../hooks/scheduling/useAvailability";
 import { DoctorDeactivationAppointments } from "../features/calendar/DoctorDeactivationAppointments";
 import { useAppointment, useAppointments, useCreateAppointment, useUpdateAppointmentStatus } from "../hooks/scheduling/useAppointments";
 import { AppointmentDetailsEditor } from "../features/calendar/AppointmentDetailsEditor";
+import { AppointmentEmailHistory } from "../features/calendar/AppointmentEmailHistory";
 import { AppointmentRescheduleForm } from "../features/calendar/AppointmentRescheduleForm";
 import {
   useCreateRule,
@@ -762,9 +763,8 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
   const selectedRuleName = editingRuleId == null ? "New schedule rule" : "Edit schedule rule";
   const selectedOverrideName = selectedOverrideId == null ? "New override" : "Edit override";
   const selectedAppointmentName = selectedAppointmentId == null ? "New appointment" : `Appointment #${selectedAppointmentId}`;
-  const appointmentStarts = selectedAppointment ? DateTime.fromISO(selectedAppointment.startsAt, {
-    zone: selectedDoctor(doctors, selectedAppointment.doctorId)?.timeZone ?? doctorZone,
-  }) : null;
+  const appointmentZone = selectedDoctor(doctors, selectedAppointment?.doctorId ?? null)?.timeZone ?? doctorZone;
+  const appointmentStarts = selectedAppointment ? DateTime.fromISO(selectedAppointment.startsAt, { zone: appointmentZone }) : null;
   const appointmentCanReschedule = selectedAppointment?.status === "PENDING" || selectedAppointment?.status === "CONFIRMED";
 
   return (
@@ -1226,6 +1226,9 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
                         <p className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">No status actions available.</p>
                       )
                     )}
+                    {isAdmin && (
+                      <AppointmentEmailHistory key={selectedAppointment.id} appointment={selectedAppointment} zone={appointmentZone} />
+                    )}
                   </>
                 ) : (
                   <p role="status" className="text-sm text-slate-600">{appointmentQuery.isError ? "Could not load the appointment." : "Loading appointment…"}</p>
@@ -1296,6 +1299,17 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
                     <input
                       value={appointmentForm.patientPhone}
                       onChange={(event) => updateAppointmentForm("patientPhone", event.target.value)}
+                      disabled={!canBook}
+                      className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-sm font-medium text-slate-700">
+                    Patient email (optional)
+                    <input
+                      type="email"
+                      maxLength={320}
+                      value={appointmentForm.patientEmail}
+                      onChange={(event) => updateAppointmentForm("patientEmail", event.target.value)}
                       disabled={!canBook}
                       className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                     />

@@ -7,6 +7,7 @@ export type AppointmentFormValues = {
   durationMinutes: number;
   patientName: string;
   patientPhone: string;
+  patientEmail: string;
   reason: string;
   idempotencyKey: string;
 };
@@ -25,6 +26,7 @@ export function emptyAppointmentFormValues(localDate: string, durationMinutes: n
     durationMinutes,
     patientName: "",
     patientPhone: "",
+    patientEmail: "",
     reason: "",
     idempotencyKey: createAppointmentIdempotencyKey(),
   };
@@ -37,6 +39,7 @@ export function buildAppointmentPayload(values: AppointmentFormValues, doctorId:
     durationMinutes: values.durationMinutes,
     patientName: normalizeOptional(values.patientName),
     patientPhone: normalizeOptional(values.patientPhone),
+    patientEmail: normalizeOptional(values.patientEmail),
     reason: normalizeOptional(values.reason),
     status: "CONFIRMED",
     idempotencyKey: values.idempotencyKey,

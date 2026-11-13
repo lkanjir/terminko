@@ -28,6 +28,7 @@ export interface CreateAppointmentPayload{
     durationMinutes?:number,
     patientName?:string,
     patientPhone?:string,
+    patientEmail?:string,
     reason?:string,
     callId?:number,
     source?:AppointmentSource,

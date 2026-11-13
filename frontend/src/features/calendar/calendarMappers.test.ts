@@ -173,6 +173,7 @@ describe("calendar event mappers", () => {
         durationMinutes: 30,
         patientName: "Ivan Ilic",
         patientPhone: "",
+        patientEmail: "",
         reason: "",
         idempotencyKey: "calendar-test-key",
       },
