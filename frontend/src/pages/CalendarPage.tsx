@@ -8,6 +8,7 @@ import rrulePlugin from "@fullcalendar/rrule";
 import luxonPlugin from "@fullcalendar/luxon3";
 import type { DateSelectArg, DatesSetArg, EventClickArg } from "@fullcalendar/core";
 import { DateTime } from "luxon";
+import { useAuth } from "../auth/useAuth";
 import { AddIcon, CalendarIcon, TrashIcon } from "../components/icons";
 import { useDoctors } from "../hooks/useDoctors";
 import { useAvailability } from "../hooks/scheduling/useAvailability";
@@ -103,6 +104,7 @@ function apiErrorMessage(error: unknown, fallback: string) {
 }
 
 export default function CalendarPage() {
+  const { isAdmin } = useAuth();
   const doctorsQuery = useDoctors();
   const doctors = useMemo(() => doctorsQuery.data ?? [], [doctorsQuery.data]);
   const [selectedDoctorId, setSelectedDoctorId] = useState<number | null>(null);
@@ -112,7 +114,8 @@ export default function CalendarPage() {
   const currentDate = todayInZone(doctorZone);
 
   const [visibleRange, setVisibleRange] = useState<VisibleRange | null>(null);
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("rule");
+  const [selectedInspectorTab, setInspectorTab] = useState<InspectorTab>("rule");
+  const inspectorTab = isAdmin ? selectedInspectorTab : "appointment";
   const [showRules, setShowRules] = useState(true);
   const [showOverrides, setShowOverrides] = useState(true);
   const [showAppointments, setShowAppointments] = useState(true);
@@ -270,7 +273,7 @@ export default function CalendarPage() {
     const kind = arg.event.extendedProps.kind as string | undefined;
     const sourceId = Number(arg.event.extendedProps.sourceId);
 
-    if (kind === "rule") {
+    if (kind === "rule" && isAdmin) {
       const rule = rulesQuery.data?.find((item) => item.id === sourceId);
       if (rule) {
         editRule(rule);
@@ -278,7 +281,7 @@ export default function CalendarPage() {
       return;
     }
 
-    if (kind === "override") {
+    if (kind === "override" && isAdmin) {
       const override = overridesQuery.data?.find((item) => item.id === sourceId);
       if (override) {
         editOverride(override);
@@ -667,29 +670,31 @@ export default function CalendarPage() {
 
         <aside className="grid content-start gap-4">
           <div className="rounded-lg bg-white p-4 shadow-lg">
-            <div className="grid grid-cols-3 rounded border border-slate-200 bg-slate-50 p-1 text-sm font-semibold">
-              <button
-                type="button"
-                onClick={() => setInspectorTab("rule")}
-                className={inspectorTab === "rule" ? "rounded bg-white px-3 py-2 text-blue-700 shadow-sm" : "rounded px-3 py-2 text-slate-500"}
-              >
-                Rules
-              </button>
-              <button
-                type="button"
-                onClick={() => setInspectorTab("override")}
-                className={inspectorTab === "override" ? "rounded bg-white px-3 py-2 text-blue-700 shadow-sm" : "rounded px-3 py-2 text-slate-500"}
-              >
-                Overrides
-              </button>
-              <button
-                type="button"
-                onClick={showAppointmentInspector}
-                className={inspectorTab === "appointment" ? "rounded bg-white px-3 py-2 text-blue-700 shadow-sm" : "rounded px-3 py-2 text-slate-500"}
-              >
-                Appointments
-              </button>
-            </div>
+            {isAdmin && (
+              <div className="grid grid-cols-3 rounded border border-slate-200 bg-slate-50 p-1 text-sm font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setInspectorTab("rule")}
+                  className={inspectorTab === "rule" ? "rounded bg-white px-3 py-2 text-blue-700 shadow-sm" : "rounded px-3 py-2 text-slate-500"}
+                >
+                  Rules
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInspectorTab("override")}
+                  className={inspectorTab === "override" ? "rounded bg-white px-3 py-2 text-blue-700 shadow-sm" : "rounded px-3 py-2 text-slate-500"}
+                >
+                  Overrides
+                </button>
+                <button
+                  type="button"
+                  onClick={showAppointmentInspector}
+                  className={inspectorTab === "appointment" ? "rounded bg-white px-3 py-2 text-blue-700 shadow-sm" : "rounded px-3 py-2 text-slate-500"}
+                >
+                  Appointments
+                </button>
+              </div>
+            )}
 
             {inspectorTab === "rule" ? (
               <form className="mt-4 grid gap-4" onSubmit={handleRuleSubmit}>
@@ -1001,15 +1006,25 @@ export default function CalendarPage() {
             <h2 className="text-sm font-semibold uppercase text-slate-500">Current rules</h2>
             <div className="mt-3 grid gap-2">
               {(rulesQuery.data ?? []).length === 0 && <p className="text-sm text-slate-500">No schedule rules for this doctor.</p>}
-              {(rulesQuery.data ?? []).map((rule) => (
-                <button key={rule.id} type="button" onClick={() => editRule(rule)} className="rounded border border-slate-200 px-3 py-2 text-left text-sm hover:border-blue-300 hover:bg-blue-50">
-                  <span className="font-semibold text-slate-900">{rule.name}</span>
-                  <span className="ml-2 text-xs text-slate-500">{rule.recurrenceType}</span>
-                  <span className="mt-1 block text-xs text-slate-500">
-                    {timeInputValue(rule.startTime)}-{timeInputValue(rule.endTime)}
-                  </span>
-                </button>
-              ))}
+              {(rulesQuery.data ?? []).map((rule) => {
+                const content = (
+                  <>
+                    <span className="font-semibold text-slate-900">{rule.name}</span>
+                    <span className="ml-2 text-xs text-slate-500">{rule.recurrenceType}</span>
+                    <span className="mt-1 block text-xs text-slate-500">
+                      {timeInputValue(rule.startTime)}-{timeInputValue(rule.endTime)}
+                    </span>
+                  </>
+                );
+                const cardClass = "rounded border border-slate-200 px-3 py-2 text-left text-sm";
+                return isAdmin ? (
+                  <button key={rule.id} type="button" onClick={() => editRule(rule)} className={`${cardClass} hover:border-blue-300 hover:bg-blue-50`}>
+                    {content}
+                  </button>
+                ) : (
+                  <div key={rule.id} className={cardClass}>{content}</div>
+                );
+              })}
             </div>
           </div>
         </aside>

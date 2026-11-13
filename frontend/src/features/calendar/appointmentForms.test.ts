@@ -9,7 +9,7 @@ import {
 import { DateTime } from "luxon";
 
 describe("calendar appointment forms", () => {
-  it("builds confirmed admin appointment payloads in the doctor timezone", () => {
+  it("builds confirmed appointments in the doctor timezone and leaves source to the backend", () => {
     const payload = buildAppointmentPayload(
       {
         ...emptyAppointmentFormValues("2026-05-26", 30),
@@ -30,10 +30,10 @@ describe("calendar appointment forms", () => {
       patientName: "Ivan Ilic",
       patientPhone: undefined,
       reason: "Control",
-      source: "ADMIN",
       status: "CONFIRMED",
       idempotencyKey: "calendar-test-key",
     });
+    expect(payload).not.toHaveProperty("source");
   });
 
   it("requires either patient name or phone", () => {

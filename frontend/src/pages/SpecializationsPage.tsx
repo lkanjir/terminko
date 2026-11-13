@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAuth } from "../auth/useAuth";
 import { AddIcon, CheckmarkIcon, DoctorsIcon, ModifyIcon, SpecializationsIcon, TrashIcon } from "../components/icons";
 import Modal from "../components/ui/Modal";
 import SpecializationForm, { type SpecializationFormData } from "../components/ui/SpecializationsForms";
@@ -13,6 +14,7 @@ import Loader from "../components/ui/Loader";
 import CouldntLoad from "../components/ui/CouldntLoad";
 
 const SpecializationsPage = () => {
+  const { isAdmin } = useAuth();
   const specializationsQuery = useSpecializations();
   const doctorsQuery = useDoctors();
   const createSpecialization = useCreateSpecialization();
@@ -147,18 +149,18 @@ const SpecializationsPage = () => {
       <DashboardPageHeader
         title="Specializations"
         description="Manage the medical specialties available in the system. Define new departments and assign professional staff."
-        action={
+        action={isAdmin && (
           <button className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded flex items-center gap-2 cursor-pointer sm:w-auto whitespace-nowrap" onClick={openCreateModal}>
             <AddIcon color="#ffffff" /> Add Specialization
           </button>
-        }
+        )}
       />
 
       <DashboardCardsSection cards={cardData} />
 
-      <DataTable data={specializations} columns={specializationColumns} getRowKey={(specialization) => specialization.id} />
+      <DataTable data={specializations} columns={isAdmin ? specializationColumns : specializationColumns.filter((column) => column.id !== "actions")} getRowKey={(specialization) => specialization.id} />
 
-      <Modal isOpen={isModalOpen} onClose={closeModal} title={modalMode === "create" ? "Add Specialization" : "Edit Specialization"}>
+      <Modal isOpen={isAdmin && isModalOpen} onClose={closeModal} title={modalMode === "create" ? "Add Specialization" : "Edit Specialization"}>
         <SpecializationForm
           mode={modalMode}
           initialData={selectedSpecialization}

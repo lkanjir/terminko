@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAuth } from "../auth/useAuth";
 import { AddIcon, DoctorsIcon, ModifyIcon, MorePeopleIcon, SunshadeIcon, TrashIcon } from "../components/icons";
 import Modal from "../components/ui/Modal";
 import DoctorsForm, { type DoctorsFormData } from "../components/ui/DoctorsForms";
@@ -13,6 +14,7 @@ import Loader from "../components/ui/Loader";
 import CouldntLoad from "../components/ui/CouldntLoad";
 
 const DoctorsPage = () => {
+  const { isAdmin } = useAuth();
   const doctorsQuery = useDoctors();
   const specializationsQuery = useSpecializations();
   const createDoctor = useCreateDoctor();
@@ -162,18 +164,18 @@ const DoctorsPage = () => {
       <DashboardPageHeader
         title="Doctors"
         description="Manage doctors available in the system. Add new doctors, update their information, and assign them to medical specialties."
-        action={
+        action={isAdmin && (
           <button className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded flex items-center gap-2 cursor-pointer sm:w-auto whitespace-nowrap" onClick={openCreateModal}>
             <AddIcon color="#ffffff" /> Add Doctor
           </button>
-        }
+        )}
       />
 
       <DashboardCardsSection cards={cardData} />
 
-      <DataTable data={doctors} columns={doctorColumns} getRowKey={(doctor) => doctor.id} tableMinWidthClassName="min-w-[1120px]" />
+      <DataTable data={doctors} columns={isAdmin ? doctorColumns : doctorColumns.filter((column) => column.id !== "actions")} getRowKey={(doctor) => doctor.id} tableMinWidthClassName="min-w-[1120px]" />
 
-      <Modal isOpen={isModalOpen} onClose={closeModal} title={modalMode === "create" ? "Add Doctor" : "Edit Doctor"}>
+      <Modal isOpen={isAdmin && isModalOpen} onClose={closeModal} title={modalMode === "create" ? "Add Doctor" : "Edit Doctor"}>
         <DoctorsForm
           mode={modalMode}
           initialData={selectedDoctor}

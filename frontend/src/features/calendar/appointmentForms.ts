@@ -38,7 +38,6 @@ export function buildAppointmentPayload(values: AppointmentFormValues, doctorId:
     patientName: normalizeOptional(values.patientName),
     patientPhone: normalizeOptional(values.patientPhone),
     reason: normalizeOptional(values.reason),
-    source: "ADMIN",
     status: "CONFIRMED",
     idempotencyKey: values.idempotencyKey,
   };
