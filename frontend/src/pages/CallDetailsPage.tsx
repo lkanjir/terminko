@@ -1,13 +1,18 @@
+import { useState } from "react";
+import { isAxiosError } from "axios";
 import { Link, useParams } from "react-router-dom";
-import { useCall } from "../hooks/calls/useCalls";
+import { useAuth } from "../auth/useAuth";
+import { useCall, useUpdateCallStatus } from "../hooks/calls/useCalls";
 import { useCallMessages } from "../hooks/calls/useCallMessages";
 import DashboardPageHeader from "../components/ui/DashboardPageHeader";
 import { ArrowIcon, CallInIcon, UserIcon } from "../components/icons";
 import InfoLabel from "../components/ui/InfoLabel";
 import InfoField from "../components/ui/InfoField";
 import type { CallMessageSpeaker } from "../types/calls/callMessage";
+import type { Call, UpdateCallStatusPayload } from "../types/calls/call";
 import Loader from "../components/ui/Loader";
-import CouldntLoad from "../components/ui/CouldntLoad";
+import { CallStatusForm } from "../features/calls/CallStatusForm";
+import { callStatuses } from "../features/calls/callStatus";
 
 function formatDateTime(value: string | null | undefined) {
   if (!value) {
@@ -39,9 +44,9 @@ function formatTime(value: string | null | undefined) {
   });
 }
 
-function formatDuration(durationSeconds: number | null | undefined) {
+function formatDuration({ durationSeconds, status }: Call) {
   if (durationSeconds == null) {
-    return "In progress";
+    return status === "IN_PROGRESS" ? "In progress" : "Not available";
   }
 
   const minutes = Math.floor(durationSeconds / 60);
@@ -66,45 +71,51 @@ function speakerLabel(speaker: CallMessageSpeaker) {
   return "System";
 }
 
-const CallDetailsPage = () => {
-  const { id } = useParams();
-  const callId = Number(id);
-
-  const { data: call, isLoading, isError } = useCall(callId);
+function CallDetails({ callId }: { callId: number }) {
+  const { isAdmin, isAgent } = useAuth();
+  const { data: call, isLoading } = useCall(callId);
   const messagesQuery = useCallMessages(callId);
-
-  if (!id || Number.isNaN(callId)) {
-    return <div>Invalid call id.</div>;
-  }
+  const updateStatus = useUpdateCallStatus(callId);
+  const [showStatusForm, setShowStatusForm] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
 
   if (isLoading) {
-    return <div>loading...</div>;
+    return <Loader text="Loading call details..." />;
   }
 
-  if (isError || !call) {
+  if (!call) {
     return <div>Call not found.</div>;
   }
 
+  const canCloseCall = (isAdmin || isAgent) && call.status === "IN_PROGRESS";
   const callOverview = {
     contactName: call.callerPhone || "Unknown caller",
     phoneNumber: call.callerPhone || "No phone number",
     startedAt: formatDateTime(call.startedAt || call.createdAt),
     endedAt: formatDateTime(call.endedAt),
-    duration: formatDuration(call.durationSeconds),
-    statusLabel: call.status,
+    duration: formatDuration(call),
   };
+  const statusDisplay = callStatuses[call.status];
   const messages = messagesQuery.data ?? [];
 
-  if (messagesQuery.isLoading) {
-    return (
-      <div className="grid items-center h-full">
-        <Loader text="Loading call details..." />
-      </div>
-    );
-  }
+  async function handleUpdateStatus(payload: UpdateCallStatusPayload) {
+    setUpdateError(null);
 
-  if (messagesQuery.isError) {
-    return <CouldntLoad text="call detail data" />;
+    try {
+      await updateStatus.mutateAsync(payload);
+      setShowStatusForm(false);
+    } catch (error) {
+      if (isAxiosError<{ message?: string }>(error)) {
+        if (error.response?.status === 409) {
+          setShowStatusForm(false);
+          setUpdateError("The call was updated while you were editing. Review its current status.");
+          return;
+        }
+        setUpdateError(error.response?.data?.message ?? "Could not save the call status.");
+        return;
+      }
+      setUpdateError("Could not save the call status.");
+    }
   }
 
   return (
@@ -138,7 +149,7 @@ const CallDetailsPage = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <InfoLabel label={callOverview.statusLabel} tone="success" />
+                  <InfoLabel {...statusDisplay} />
                 </div>
               </div>
 
@@ -148,6 +159,24 @@ const CallDetailsPage = () => {
                 <InfoField label="Duration" value={callOverview.duration} />
                 <InfoField label="Outcome" value={call.outcome || "No outcome yet"} />
               </div>
+
+              {updateError && <p role="alert" className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{updateError}</p>}
+
+              {canCloseCall && (showStatusForm ? (
+                <CallStatusForm
+                  call={call}
+                  isPending={updateStatus.isPending}
+                  onSubmit={(payload) => void handleUpdateStatus(payload)}
+                  onCancel={() => {
+                    setUpdateError(null);
+                    setShowStatusForm(false);
+                  }}
+                />
+              ) : (
+                <button type="button" onClick={() => setShowStatusForm(true)} className="self-start rounded border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                  Close as failed or missed
+                </button>
+              ))}
             </div>
           </div>
 
@@ -158,7 +187,9 @@ const CallDetailsPage = () => {
               </div>
 
               <div className="grid gap-7">
-                {messages.length === 0 && !messagesQuery.isLoading ? <p className="text-sm text-slate-600">No transcript messages yet.</p> : null}
+                {messagesQuery.isLoading && <Loader text="Loading transcript..." />}
+                {messagesQuery.isError && <p className="text-sm text-red-700">Could not load the transcript.</p>}
+                {messagesQuery.isSuccess && messages.length === 0 && <p className="text-sm text-slate-600">No transcript messages yet.</p>}
                 {messages.map((message) => {
                   const side = message.speaker === "CALLER" ? "right" : "left";
 
@@ -191,7 +222,7 @@ const CallDetailsPage = () => {
               <div className="grid gap-3">
                 <div className="rounded-xl bg-slate-50 px-4 py-3">
                   <span className="text-sm font-medium text-slate-500">Status</span>
-                  <p className="mt-1 text-sm font-semibold text-slate-900">{call.status}</p>
+                  <p className="mt-1 text-sm font-semibold text-slate-900">{statusDisplay.label}</p>
                 </div>
 
                 <div className="rounded-xl bg-slate-50 px-4 py-3">
@@ -215,6 +246,15 @@ const CallDetailsPage = () => {
       </div>
     </section>
   );
-};
+}
 
-export default CallDetailsPage;
+export default function CallDetailsPage() {
+  const { id } = useParams();
+  const callId = Number(id);
+
+  if (!Number.isSafeInteger(callId) || callId < 1) {
+    return <div>Invalid call id.</div>;
+  }
+
+  return <CallDetails key={callId} callId={callId} />;
+}

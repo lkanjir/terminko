@@ -1,5 +1,8 @@
 import { useQuery,useMutation,useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import { callPath,callService } from "../../services/calls/callService";
+import type { UpdateCallStatusPayload } from "../../types/calls/call";
+import { callMessagesKey } from "./useCallMessages";
 
 export function useCalls(){
     return useQuery({
@@ -21,6 +24,26 @@ export function useCreateCall(){
     return useMutation({
         mutationFn:callService.create,
         onSuccess:()=>queryClient.invalidateQueries({queryKey:[callPath]})
+    });
+}
+
+export function useUpdateCallStatus(id: number) {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: (payload: UpdateCallStatusPayload) => callService.updateStatus(id, payload),
+        onSuccess: (call) => {
+            queryClient.setQueryData([callPath, id], call);
+            return queryClient.invalidateQueries({ queryKey: [callPath] });
+        },
+        onError: async (error) => {
+            if (isAxiosError(error) && error.response?.status === 409) {
+                await Promise.all([
+                    queryClient.invalidateQueries({ queryKey: [callPath] }),
+                    queryClient.invalidateQueries({ queryKey: callMessagesKey(id) }),
+                ]);
+            }
+        },
     });
 }
 

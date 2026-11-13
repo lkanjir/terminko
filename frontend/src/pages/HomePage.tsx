@@ -10,10 +10,12 @@ import { useAverageCallDuration, useCallCount, useCalls } from "../hooks/calls/u
 import type { Call } from "../types/calls/call";
 import Loader from "../components/ui/Loader";
 import CouldntLoad from "../components/ui/CouldntLoad";
+import InfoLabel from "../components/ui/InfoLabel";
+import { callStatuses } from "../features/calls/callStatus";
 
-function getDurationFormat(duration: number | null | undefined) {
+function getDurationFormat(duration: number | null | undefined, inProgress = false) {
   if (duration == null) {
-    return "In progress";
+    return inProgress ? "In progress" : "Not available";
   }
 
   const minutes = Math.floor(duration / 60);
@@ -48,10 +50,6 @@ function formatTimestamp(timestamp: string | null | undefined) {
   return `${date.toLocaleDateString("hr-HR")}, ${time}`;
 }
 
-function callDetails(call: Call) {
-  return call.outcome || call.summary || call.status;
-}
-
 const callColumns: DataTableColumn<Call>[] = [
   {
     id: "phoneNumber",
@@ -71,13 +69,18 @@ const callColumns: DataTableColumn<Call>[] = [
     id: "duration",
     header: "Duration",
     widthClassName: "w-[16%]",
-    render: (call) => getDurationFormat(call.durationSeconds),
+    render: (call) => getDurationFormat(call.durationSeconds, call.status === "IN_PROGRESS"),
   },
   {
     id: "details",
     header: "Details",
     widthClassName: "w-[42%]",
-    render: (call) => callDetails(call),
+    render: (call) => (
+      <div className="flex flex-wrap items-center gap-2">
+        <InfoLabel {...callStatuses[call.status]} />
+        <span>{call.outcome || call.summary}</span>
+      </div>
+    ),
   },
   {
     id: "actions",

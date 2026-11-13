@@ -6,6 +6,7 @@ export type AuthSnapshot = {
   token: string | null;
   userName: string | null;
   isAdmin: boolean;
+  isAgent: boolean;
 };
 
 export type LoginOptions = {
@@ -52,6 +53,7 @@ export function getAuthSnapshot(): AuthSnapshot {
       token: null,
       userName: import.meta.env.DEV ? "local user" : null,
       isAdmin: false,
+      isAgent: false,
     };
   }
 
@@ -60,16 +62,17 @@ export function getAuthSnapshot(): AuthSnapshot {
     isAuthenticated: keycloak?.authenticated === true,
     token: keycloak?.token ?? null,
     userName: userNameFromToken(keycloak?.tokenParsed),
-    isAdmin: keycloak?.authenticated === true && hasAdminRole(keycloak.tokenParsed),
+    isAdmin: keycloak?.authenticated === true && hasRole(keycloak.tokenParsed, "admin"),
+    isAgent: keycloak?.authenticated === true && hasRole(keycloak.tokenParsed, "agent"),
   };
 }
 
-function hasAdminRole(token: KeycloakTokenParsed | undefined) {
+function hasRole(token: KeycloakTokenParsed | undefined, requestedRole: "admin" | "agent") {
   const realmRoles = token?.realm_access?.roles;
   const apiRoles = apiAudience ? token?.resource_access?.[apiAudience]?.roles : undefined;
 
   return [realmRoles, apiRoles].some((roles) => Array.isArray(roles) && roles.some(
-    (role) => typeof role === "string" && role.toLowerCase() === "admin",
+    (role) => typeof role === "string" && role.toLowerCase() === requestedRole,
   ));
 }
 
