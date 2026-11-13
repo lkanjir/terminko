@@ -1,4 +1,11 @@
-import type { Appointment,AppointmentStatus,CreateAppointmentPayload,UpdateAppointmentStatusPayload } from "../../types/scheduling/appointment";
+import type {
+    Appointment,
+    AppointmentStatus,
+    CreateAppointmentPayload,
+    RescheduleAppointmentPayload,
+    UpdateAppointmentDetailsPayload,
+    UpdateAppointmentStatusPayload,
+} from "../../types/scheduling/appointment";
 import api from "../api";
 
 export const appointmentPath="/appointments";
@@ -14,5 +21,11 @@ export const appointmentService = {
     },
     updateStatus(id:number,payload:UpdateAppointmentStatusPayload):Promise<Appointment>{
         return api.patch(`${appointmentPath}/${id}/status`,payload).then((r)=>r.data);
-    }
+    },
+    reschedule(id: number, payload: RescheduleAppointmentPayload): Promise<Appointment> {
+        return api.patch<Appointment>(`${appointmentPath}/${id}/reschedule`, payload).then((response) => response.data);
+    },
+    updateDetails(id: number, payload: UpdateAppointmentDetailsPayload): Promise<Appointment> {
+        return api.put<Appointment>(`${appointmentPath}/${id}/details`, payload).then((response) => response.data);
+    },
 }

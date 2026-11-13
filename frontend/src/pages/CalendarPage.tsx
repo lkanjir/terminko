@@ -14,7 +14,9 @@ import { AddIcon, CalendarIcon, TrashIcon } from "../components/icons";
 import { useDoctors } from "../hooks/useDoctors";
 import { useAvailability } from "../hooks/scheduling/useAvailability";
 import { DoctorDeactivationAppointments } from "../features/calendar/DoctorDeactivationAppointments";
-import { useAppointments, useCreateAppointment, useUpdateAppointmentStatus } from "../hooks/scheduling/useAppointments";
+import { useAppointment, useAppointments, useCreateAppointment, useUpdateAppointmentStatus } from "../hooks/scheduling/useAppointments";
+import { AppointmentDetailsEditor } from "../features/calendar/AppointmentDetailsEditor";
+import { AppointmentRescheduleForm } from "../features/calendar/AppointmentRescheduleForm";
 import {
   useCreateRule,
   useCreateRuleGroup,
@@ -154,13 +156,23 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
   const reviewBookings = isAdmin && doctor != null && doctor.id === requestedDoctorId && searchParams.get("reviewBookings") === "true";
   const doctorZone = doctor?.timeZone ?? DEFAULT_ZONE;
   const currentDate = todayInZone(doctorZone);
+  const requestedAppointmentId = Number(searchParams.get("appointmentId"));
+  const requestedDate = searchParams.get("date") ?? "";
+  const initialAppointmentId = requestedDoctorId === activeDoctorId && Number.isSafeInteger(requestedAppointmentId) && requestedAppointmentId > 0
+    ? requestedAppointmentId
+    : null;
   const calendarRef = useRef<FullCalendar>(null);
   const inspectorRef = useRef<HTMLDivElement>(null);
-  const [initialPosition] = useState(calendarPosition);
+  const [initialPosition] = useState(() => {
+    const date = DateTime.fromISO(requestedDate, { zone: doctorZone });
+    return initialAppointmentId != null && date.isValid
+      ? { date: date.toISODate()!, view: calendarPosition?.view ?? "timeGridWeek" }
+      : calendarPosition;
+  });
 
   const [visibleRange, setVisibleRange] = useState<VisibleRange | null>(null);
   const [selectedInspectorTab, setInspectorTab] = useState<InspectorTab | null>(null);
-  const inspectorTab = isAdmin ? selectedInspectorTab ?? (reviewBookings ? "appointment" : "rule") : "appointment";
+  const inspectorTab = isAdmin ? selectedInspectorTab ?? (reviewBookings || initialAppointmentId != null ? "appointment" : "rule") : "appointment";
   const [showRules, setShowRules] = useState(true);
   const [showOverrides, setShowOverrides] = useState(true);
   const [showAppointments, setShowAppointments] = useState(true);
@@ -172,8 +184,9 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
   const [overrideForm, setOverrideForm] = useState<OverrideFormValues>(() => defaultOverrideForm(currentDate));
   const [selectedOverrideId, setSelectedOverrideId] = useState<number | null>(null);
   const [appointmentForm, setAppointmentForm] = useState<AppointmentFormValues>(() => emptyAppointmentFormValues(currentDate, doctor?.defaultAppointmentMinutes ?? 30));
-  const [selectedAppointmentId, setSelectedAppointmentId] = useState<number | null>(null);
+  const [selectedAppointmentId, setSelectedAppointmentId] = useState<number | null>(initialAppointmentId);
   const [selectedAppointmentSnapshot, setSelectedAppointmentSnapshot] = useState<Appointment | null>(null);
+  const [appointmentEditor, setAppointmentEditor] = useState<"details" | "reschedule" | null>(null);
   const [draftAppointmentActive, setDraftAppointmentActive] = useState(false);
   const [appointmentError, setAppointmentError] = useState<string | null>(null);
   const [newGroupName, setNewGroupName] = useState("");
@@ -189,6 +202,7 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
     to: visibleRange?.toDateTime ?? null,
     enabled: activeDoctorId != null,
   });
+  const appointmentQuery = useAppointment(selectedAppointmentId);
   const availabilityQuery = useAvailability({
     doctorId: activeDoctorId ?? undefined,
     from: visibleRange?.fromDateTime ?? null,
@@ -216,7 +230,8 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
   const ruleWritePending = createRule.isPending || updateRule.isPending || deleteRule.isPending;
 
   const queriedAppointment = appointmentsQuery.data?.find((appointment) => appointment.id === selectedAppointmentId) ?? null;
-  const selectedAppointment = queriedAppointment ?? (
+  const appointmentMissing = isAxiosError(appointmentQuery.error) && appointmentQuery.error.response?.status === 404;
+  const selectedAppointment = appointmentMissing ? null : appointmentQuery.data ?? queriedAppointment ?? (
     selectedAppointmentSnapshot?.id === selectedAppointmentId && selectedAppointmentSnapshot?.doctorId === activeDoctorId
       ? selectedAppointmentSnapshot
       : null
@@ -242,6 +257,8 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
     setSearchParams((previous) => {
       const next = new URLSearchParams(previous);
       next.delete("reviewBookings");
+      next.delete("appointmentId");
+      next.delete("date");
       next.set("doctorId", nextDoctorId);
       return next;
     }, { replace: true });
@@ -412,27 +429,36 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
   }
 
   function editAppointment(appointment: Appointment) {
-    const startsAt = DateTime.fromISO(appointment.startsAt).setZone(doctorZone);
-    const endsAt = DateTime.fromISO(appointment.endsAt).setZone(doctorZone);
-    const durationMinutes = Math.round(endsAt.diff(startsAt, "minutes").minutes);
-
     setInspectorTab("appointment");
     setSelectedAppointmentId(appointment.id);
     setSelectedAppointmentSnapshot(appointment);
+    setAppointmentEditor(null);
     setSelectedOverrideId(null);
     setEditingRuleId(null);
     setDraftRuleActive(false);
     setDraftAppointmentActive(false);
+    setAppointmentForm(emptyAppointmentFormValues(currentDate, doctor?.defaultAppointmentMinutes ?? 30));
     setAppointmentError(null);
-    setAppointmentForm({
-      localDate: startsAt.toISODate() ?? appointment.localDate,
-      startTime: startsAt.toFormat("HH:mm"),
-      durationMinutes: Number.isFinite(durationMinutes) && durationMinutes > 0 ? durationMinutes : doctor?.defaultAppointmentMinutes ?? 30,
-      patientName: appointment.patientName ?? "",
-      patientPhone: appointment.patientPhone ?? "",
-      reason: appointment.reason ?? "",
-      idempotencyKey: appointment.idempotencyKey ?? createAppointmentIdempotencyKey(),
-    });
+  }
+
+  function handleAppointmentRescheduled(appointment: Appointment) {
+    setAppointmentEditor(null);
+    if (appointment.doctorId === activeDoctorId) {
+      setShowAppointments(true);
+      calendarRef.current?.getApi().gotoDate(appointment.startsAt);
+      editAppointment(appointment);
+    }
+
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (appointment.doctorId !== activeDoctorId) {
+        next.delete("reviewBookings");
+      }
+      next.set("doctorId", String(appointment.doctorId));
+      next.set("appointmentId", String(appointment.id));
+      next.set("date", appointment.localDate);
+      return next;
+    }, { replace: true });
   }
 
   function updateRuleForm<K extends keyof RuleFormValues>(key: K, value: RuleFormValues[K]) {
@@ -719,14 +745,27 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
   function clearAppointmentForm() {
     setSelectedAppointmentId(null);
     setSelectedAppointmentSnapshot(null);
+    setAppointmentEditor(null);
     setDraftAppointmentActive(false);
     setAppointmentError(null);
     setAppointmentForm(emptyAppointmentFormValues(currentDate, doctor?.defaultAppointmentMinutes ?? 30));
+    if (initialAppointmentId != null) {
+      setSearchParams((previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete("appointmentId");
+        next.delete("date");
+        return next;
+      }, { replace: true });
+    }
   }
 
   const selectedRuleName = editingRuleId == null ? "New schedule rule" : "Edit schedule rule";
   const selectedOverrideName = selectedOverrideId == null ? "New override" : "Edit override";
   const selectedAppointmentName = selectedAppointmentId == null ? "New appointment" : `Appointment #${selectedAppointmentId}`;
+  const appointmentStarts = selectedAppointment ? DateTime.fromISO(selectedAppointment.startsAt, {
+    zone: selectedDoctor(doctors, selectedAppointment.doctorId)?.timeZone ?? doctorZone,
+  }) : null;
+  const appointmentCanReschedule = selectedAppointment?.status === "PENDING" || selectedAppointment?.status === "CONFIRMED";
 
   return (
     <section className="grid gap-5 px-1 md:px-4">
@@ -1117,19 +1156,86 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
                   )}
                 </div>
               </form>
+            ) : selectedAppointmentId != null ? (
+              <div className="mt-4 grid gap-4">
+                <PanelHeading title={selectedAppointmentName} actionLabel="Clear" onAction={clearAppointmentForm} />
+                {appointmentMissing ? (
+                  <p role="alert" className="text-sm text-red-700">This appointment no longer exists.</p>
+                ) : selectedAppointment ? (
+                  <>
+                    <p className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                      <strong>{statusLabel(selectedAppointment.status)}</strong> · {selectedAppointment.doctorName}
+                    </p>
+                    <dl className="grid gap-3 break-words text-sm sm:grid-cols-2">
+                      <div><dt className="font-medium">Starts</dt><dd>{appointmentStarts?.toLocaleString(DateTime.DATETIME_MED)} {appointmentStarts?.offsetNameShort}</dd></div>
+                      <div><dt className="font-medium">Duration</dt><dd>{Math.round((Date.parse(selectedAppointment.endsAt) - Date.parse(selectedAppointment.startsAt)) / 60_000)} min</dd></div>
+                      <div><dt className="font-medium">Patient name</dt><dd>{selectedAppointment.patientName || "—"}</dd></div>
+                      <div><dt className="font-medium">Patient phone</dt><dd>{selectedAppointment.patientPhone || "—"}</dd></div>
+                      <div><dt className="font-medium">Patient email</dt><dd>{selectedAppointment.patientEmail || "—"}</dd></div>
+                      <div><dt className="font-medium">Reason</dt><dd>{selectedAppointment.reason || "—"}</dd></div>
+                    </dl>
+                    {isAdmin && (
+                      appointmentEditor === "details" ? (
+                        <AppointmentDetailsEditor
+                          key={selectedAppointment.id}
+                          appointment={selectedAppointment}
+                          onSaved={editAppointment}
+                          onCancel={() => setAppointmentEditor(null)}
+                        />
+                      ) : appointmentEditor === "reschedule" ? (
+                        <AppointmentRescheduleForm
+                          key={selectedAppointment.id}
+                          appointment={selectedAppointment}
+                          doctors={doctors}
+                          onSaved={handleAppointmentRescheduled}
+                          onCancel={() => setAppointmentEditor(null)}
+                        />
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" disabled={updateAppointmentStatus.isPending} onClick={() => setAppointmentEditor("details")} className="rounded border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50">
+                            Edit patient details
+                          </button>
+                          {appointmentCanReschedule && (
+                            <button type="button" disabled={updateAppointmentStatus.isPending} onClick={() => setAppointmentEditor("reschedule")} className="rounded border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50">
+                              Reschedule appointment
+                            </button>
+                          )}
+                        </div>
+                      )
+                    )}
+                    {appointmentError && <p role="alert" className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{appointmentError}</p>}
+                    {!appointmentEditor && (
+                      appointmentStatusActions(selectedAppointment.status).length > 0 ? (
+                        <div className="grid gap-2">
+                          <span className="text-sm font-medium text-slate-700">Status actions</span>
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {appointmentStatusActions(selectedAppointment.status).map((action) => (
+                              <button
+                                key={action.status}
+                                type="button"
+                                onClick={() => void handleAppointmentStatusChange(action.status)}
+                                disabled={updateAppointmentStatus.isPending}
+                                className={statusActionClass(action.status)}
+                              >
+                                {action.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">No status actions available.</p>
+                      )
+                    )}
+                  </>
+                ) : (
+                  <p role="status" className="text-sm text-slate-600">{appointmentQuery.isError ? "Could not load the appointment." : "Loading appointment…"}</p>
+                )}
+              </div>
             ) : (
               <form className="mt-4 grid gap-4" onSubmit={handleAppointmentSubmit}>
                 <PanelHeading title={selectedAppointmentName} actionLabel="Clear" onAction={clearAppointmentForm} />
 
-                {selectedAppointment && (
-                  <div className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-                    <span className="font-semibold">{statusLabel(selectedAppointment.status)}</span>
-                    <span className="mx-2 text-slate-300">/</span>
-                    {selectedAppointment.doctorName}
-                  </div>
-                )}
-
-                {!canBook && selectedAppointmentId == null && doctor && (
+                {!canBook && doctor && (
                   <p className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                     This doctor is inactive and cannot accept new appointments.
                   </p>
@@ -1143,7 +1249,7 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
                       value={appointmentForm.localDate}
                       onChange={(event) => updateAppointmentForm("localDate", event.target.value)}
                       required
-                      disabled={selectedAppointmentId != null || !canBook}
+                      disabled={!canBook}
                       className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                     />
                   </label>
@@ -1154,7 +1260,7 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
                       value={appointmentForm.startTime}
                       onChange={(event) => updateAppointmentForm("startTime", event.target.value)}
                       required
-                      disabled={selectedAppointmentId != null || !canBook}
+                      disabled={!canBook}
                       className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                     />
                   </label>
@@ -1170,7 +1276,7 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
                     value={appointmentForm.durationMinutes}
                     onChange={(event) => updateAppointmentForm("durationMinutes", Number(event.target.value))}
                     required
-                    disabled={selectedAppointmentId != null || !canBook}
+                    disabled={!canBook}
                     className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                   />
                 </label>
@@ -1181,7 +1287,7 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
                     <input
                       value={appointmentForm.patientName}
                       onChange={(event) => updateAppointmentForm("patientName", event.target.value)}
-                      disabled={selectedAppointmentId != null || !canBook}
+                      disabled={!canBook}
                       className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                     />
                   </label>
@@ -1190,7 +1296,7 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
                     <input
                       value={appointmentForm.patientPhone}
                       onChange={(event) => updateAppointmentForm("patientPhone", event.target.value)}
-                      disabled={selectedAppointmentId != null || !canBook}
+                      disabled={!canBook}
                       className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                     />
                   </label>
@@ -1202,41 +1308,20 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
                     value={appointmentForm.reason}
                     onChange={(event) => updateAppointmentForm("reason", event.target.value)}
                     rows={3}
-                    disabled={selectedAppointmentId != null || !canBook}
+                    disabled={!canBook}
                     className="resize-none rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                   />
                 </label>
 
                 {appointmentError && <p className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{appointmentError}</p>}
 
-                {selectedAppointmentId == null ? (
-                  <button
-                    type="submit"
-                    disabled={createAppointment.isPending || !canBook}
-                    className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300"
-                  >
-                    Book appointment
-                  </button>
-                ) : selectedAppointment && appointmentStatusActions(selectedAppointment.status).length > 0 ? (
-                  <div className="grid gap-2">
-                    <span className="text-sm font-medium text-slate-700">Status actions</span>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {appointmentStatusActions(selectedAppointment.status).map((action) => (
-                        <button
-                          key={action.status}
-                          type="button"
-                          onClick={() => void handleAppointmentStatusChange(action.status)}
-                          disabled={updateAppointmentStatus.isPending}
-                          className={statusActionClass(action.status)}
-                        >
-                          {action.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <p className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">No status actions available.</p>
-                )}
+                <button
+                  type="submit"
+                  disabled={createAppointment.isPending || !canBook}
+                  className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300"
+                >
+                  Book appointment
+                </button>
               </form>
             )}
           </div>

@@ -58,7 +58,7 @@ export function validateAppointmentForm(values: AppointmentFormValues) {
     return "Choose an appointment date and start time.";
   }
 
-  if (!Number.isFinite(values.durationMinutes) || values.durationMinutes < 5 || values.durationMinutes > 240 || values.durationMinutes % 5 !== 0) {
+  if (!isAppointmentDurationValid(values.durationMinutes)) {
     return "Duration must be between 5 and 240 minutes and divisible by 5.";
   }
 
@@ -69,9 +69,13 @@ export function validateAppointmentForm(values: AppointmentFormValues) {
   return null;
 }
 
+export function isAppointmentDurationValid(durationMinutes: number) {
+  return Number.isInteger(durationMinutes) && durationMinutes >= 5 && durationMinutes <= 240 && durationMinutes % 5 === 0;
+}
+
 export function durationFromSelection(start: DateTime, end: DateTime, fallbackMinutes: number) {
   const selectedMinutes = Math.round(end.diff(start, "minutes").minutes);
-  if (selectedMinutes >= 5 && selectedMinutes <= 240 && selectedMinutes % 5 === 0) {
+  if (isAppointmentDurationValid(selectedMinutes)) {
     return selectedMinutes;
   }
 

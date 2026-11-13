@@ -85,6 +85,7 @@ describe("calendar event mappers", () => {
       callId: null,
       patientName: "Ivan Ilic",
       patientPhone: null,
+      patientEmail: null,
       reason: null,
       source: "ADMIN",
       status: "CONFIRMED",
