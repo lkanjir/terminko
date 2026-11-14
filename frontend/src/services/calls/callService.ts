@@ -1,12 +1,14 @@
 import type { Call,CreateCallPayload,UpdateCallStatusPayload } from "../../types/calls/call";
 import type { PageResponse } from "../../types/pageResponse";
 import api from "../api";
-import { listFromPageOrArray, numberFromResponse } from "../response";
+import { numberFromResponse } from "../response";
 export const callPath="/calls";
 
 export const callService={
-    getAll():Promise<Call[]>{
-        return api.get<PageResponse<Call> | Call[]>(callPath).then((r)=>listFromPageOrArray(r.data));
+    getPage(page: number, size: number): Promise<PageResponse<Call>> {
+        return api.get<PageResponse<Call>>(callPath, { params: { page, size, sort: ["createdAt,desc", "id,desc"] },
+            paramsSerializer: { indexes: null },
+        }).then((r) => r.data);
     },
     getById(id:number):Promise<Call>{
         return api.get(`${callPath}/${id}`).then((r)=>r.data);

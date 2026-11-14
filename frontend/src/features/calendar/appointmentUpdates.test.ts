@@ -41,6 +41,7 @@ describe("appointment updates", () => {
     };
     expect(buildReschedulePayload({ ...request, startTime: "02:30" })).toBeNull();
     expect(buildReschedulePayload({ ...request, startTime: "12:31" })).toBeNull();
+    expect(buildReschedulePayload({ ...request, startTime: "12:05" })).toBeNull();
   });
 
   it("preserves the offset of a selected slot during a daylight-saving overlap", () => {

@@ -58,7 +58,7 @@ export function AppointmentRescheduleForm({ appointment, doctors, onSaved, onCan
       selectedSlot: slot,
     });
     if (!payload) {
-      setErrorMessage("Enter a valid local start time on a 5-minute boundary and a duration from 5 to 240 minutes in 5-minute steps.");
+      setErrorMessage("Enter an existing local time on a 15-minute boundary and a duration from 5 to 240 minutes in 5-minute steps. If the time occurs twice, select its UTC offset from Available times.");
       return;
     }
 
@@ -107,7 +107,7 @@ export function AppointmentRescheduleForm({ appointment, doctors, onSaved, onCan
               setStartTime(event.target.value);
               setSlot(null);
               setErrorMessage(null);
-            }} step={300} required className={fieldClass} />
+            }} step={900} required className={fieldClass} />
           </label>
         </div>
         <label className="grid gap-1">

@@ -16,6 +16,13 @@ type DataTableProps<T> = {
   itemsPerPage?: number;
   tableMinWidthClassName?: string;
   emptyRowHeightClassName?: string;
+  pagination?: {
+    page: number;
+    totalElements: number;
+    totalPages: number;
+    onPageChange: (page: number) => void;
+    isFetching?: boolean;
+  };
 };
 
 function getNavigationButtonClassName(disabled: boolean) {
@@ -25,23 +32,26 @@ function getNavigationButtonClassName(disabled: boolean) {
   ].join(" ");
 }
 
-export default function DataTable<T>({ data, columns, getRowKey, itemsPerPage = 5, tableMinWidthClassName = "min-w-[800px]", emptyRowHeightClassName = "h-[18px]" }: DataTableProps<T>) {
+export default function DataTable<T>({ data, columns, getRowKey, itemsPerPage = 5, tableMinWidthClassName = "min-w-[800px]", emptyRowHeightClassName = "h-[18px]", pagination }: DataTableProps<T>) {
   const [requestedPage, setRequestedPage] = useState(1);
 
-  const totalPages = Math.max(1, Math.ceil(data.length / itemsPerPage));
-  const currentPage = Math.min(requestedPage, totalPages);
-  const pageNumbers = Array.from({ length: totalPages }, (_, index) => index + 1);
+  const totalItems = pagination?.totalElements ?? data.length;
+  const totalPages = Math.max(1, pagination?.totalPages ?? Math.ceil(data.length / itemsPerPage));
+  const currentPage = pagination ? pagination.page + 1 : Math.min(requestedPage, totalPages);
+  const firstPage = Math.max(1, Math.min(currentPage - 2, totalPages - 4));
+  const pageNumbers = Array.from({ length: Math.min(5, totalPages) }, (_, index) => firstPage + index);
+  const setPage = (page: number) => pagination ? pagination.onPageChange(page - 1) : setRequestedPage(page);
 
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
-  const paginatedData = data.slice(startIndex, endIndex);
+  const paginatedData = pagination ? data : data.slice(startIndex, endIndex);
   const emptyRows = itemsPerPage - paginatedData.length;
 
   const shownFrom = data.length === 0 ? 0 : startIndex + 1;
-  const shownTo = Math.min(endIndex, data.length);
+  const shownTo = data.length === 0 ? 0 : pagination ? startIndex + data.length : Math.min(endIndex, data.length);
 
   return (
-    <div className="overflow-hidden rounded-xl bg-white shadow-lg">
+    <div className="overflow-hidden rounded-xl bg-white shadow-lg" aria-busy={pagination?.isFetching}>
       <div className="overflow-x-auto">
         <table className={["w-full border-collapse table-fixed", tableMinWidthClassName].join(" ")}>
           <thead>
@@ -82,11 +92,11 @@ export default function DataTable<T>({ data, columns, getRowKey, itemsPerPage = 
               <td colSpan={columns.length} className="px-5 py-3">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-sm text-gray-600">
-                    Shown {shownFrom}-{shownTo} of {data.length}
+                    Shown {shownFrom}-{shownTo} of {totalItems}
                   </p>
 
                   <div className="flex justify-end gap-2 text-sm">
-                    <button type="button" className={getNavigationButtonClassName(currentPage === 1)} onClick={() => setRequestedPage(Math.max(currentPage - 1, 1))} disabled={currentPage === 1}>
+                    <button type="button" className={getNavigationButtonClassName(currentPage === 1)} onClick={() => setPage(Math.max(currentPage - 1, 1))} disabled={currentPage === 1 || pagination?.isFetching}>
                       Previous
                     </button>
 
@@ -94,7 +104,8 @@ export default function DataTable<T>({ data, columns, getRowKey, itemsPerPage = 
                       <button
                         key={page}
                         type="button"
-                        onClick={() => setRequestedPage(page)}
+                        onClick={() => setPage(page)}
+                        disabled={pagination?.isFetching}
                         className={[
                           "cursor-pointer rounded border px-3 py-1 transition",
                           currentPage === page ? "border-gray-800 bg-gray-800 text-white" : "border-gray-200 text-gray-700 hover:bg-gray-100",
@@ -107,8 +118,8 @@ export default function DataTable<T>({ data, columns, getRowKey, itemsPerPage = 
                     <button
                       type="button"
                       className={getNavigationButtonClassName(currentPage === totalPages)}
-                      onClick={() => setRequestedPage(Math.min(currentPage + 1, totalPages))}
-                      disabled={currentPage === totalPages}
+                      onClick={() => setPage(Math.min(currentPage + 1, totalPages))}
+                      disabled={currentPage === totalPages || pagination?.isFetching}
                     >
                       Next
                     </button>

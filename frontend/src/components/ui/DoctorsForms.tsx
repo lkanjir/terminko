@@ -1,12 +1,13 @@
 import { useState } from "react";
 import type { Doctor } from "../../types/doctor";
 import type { Specialization } from "../../types/specialization";
+import { apiErrorMessage } from "../../services/apiError";
 
 type DoctorsFormProps = {
   mode: string;
   initialData?: Doctor | null;
   specializationOptions: Specialization[];
-  onSubmit: (data: DoctorsFormData) => void;
+  onSubmit: (data: DoctorsFormData) => Promise<void>;
   onCancel: () => void;
 };
 
@@ -36,6 +37,8 @@ function initialFormData(initialData?: Doctor | null): DoctorsFormData {
 
 export default function DoctorsForm({ mode, initialData, specializationOptions, onSubmit, onCancel }: DoctorsFormProps) {
   const [formData, setFormData] = useState<DoctorsFormData>(() => initialFormData(initialData));
+  const [pending, setPending] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   function handleTextChange(event: React.ChangeEvent<HTMLInputElement>) {
     const { name, value } = event.target;
@@ -59,13 +62,20 @@ export default function DoctorsForm({ mode, initialData, specializationOptions, 
     }));
   }
 
-  function handleSubmit(event: React.FormEvent) {
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    onSubmit(formData);
+    if (pending) return;
+    setPending(true);
+    setErrorMessage(null);
+    try { await onSubmit(formData); }
+    catch (error) { setErrorMessage(apiErrorMessage(error, "Could not save the doctor.")); }
+    finally { setPending(false); }
   }
 
   return (
-    <form className="space-y-4 py-4" onSubmit={handleSubmit}>
+    <form className="space-y-4 py-4" onSubmit={(event) => void handleSubmit(event)}>
+      {errorMessage && <p role="alert" className="text-sm text-red-700">{errorMessage}</p>}
+      <fieldset disabled={pending} className="space-y-4">
       <label htmlFor="fullName" className="grid gap-1 text-sm font-medium text-gray-700">
         Full name
         <input
@@ -173,6 +183,7 @@ export default function DoctorsForm({ mode, initialData, specializationOptions, 
           {mode === "create" ? "Create" : "Save"}
         </button>
       </div>
+      </fieldset>
     </form>
   );
 }

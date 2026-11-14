@@ -169,13 +169,16 @@ export function mapDraftAppointmentToEvents(values: AppointmentFormValues, zone:
   if (!values.localDate || !values.startTime || !Number.isFinite(values.durationMinutes) || values.durationMinutes <= 0) {
     return [];
   }
+  const start = appointmentStartsAtIso(values, zone);
+  const end = appointmentEndsAtIso(values, zone);
+  if (!start || !end) return [];
 
   return [
     {
       id: "appointment-draft",
       title: values.patientName.trim() || "New appointment",
-      start: appointmentStartsAtIso(values, zone),
-      end: appointmentEndsAtIso(values, zone),
+      start,
+      end,
       backgroundColor: "#f97316",
       borderColor: "#ea580c",
       textColor: "#ffffff",

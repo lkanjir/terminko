@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { CallInIcon, EyeIcon, MorePeopleIcon, SpecializationsIcon, TimeDecreseIcon } from "../components/icons";
 import type { DashboardCardItem } from "../components/ui/DashboardCardsSection";
@@ -98,13 +99,14 @@ const callColumns: DataTableColumn<Call>[] = [
 ];
 
 const HomePage = () => {
-  const callsQuery = useCalls();
+  const [page, setPage] = useState(0);
+  const callsQuery = useCalls(page);
   const doctorCountQuery = useDoctorCount();
   const specializationCountQuery = useSpecializationCount();
   const callCountQuery = useCallCount();
   const averageDurationQuery = useAverageCallDuration();
 
-  const calls = callsQuery.data ?? [];
+  const calls = callsQuery.data?.content ?? [];
   const averageDuration = Math.round(averageDurationQuery.data ?? 0);
 
   const cardData: DashboardCardItem[] = [
@@ -138,7 +140,8 @@ const HomePage = () => {
         </div>
       ) : (
         <>
-          <DataTable data={calls} columns={callColumns} getRowKey={(call) => call.id} tableMinWidthClassName="min-w-[980px]" emptyRowHeightClassName="h-[24px]" />
+          <DataTable data={calls} columns={callColumns} getRowKey={(call) => call.id} tableMinWidthClassName="min-w-[980px]" emptyRowHeightClassName="h-[24px]"
+            pagination={{ page: callsQuery.data?.page ?? page, totalElements: callsQuery.data?.totalElements ?? 0, totalPages: callsQuery.data?.totalPages ?? 0, onPageChange: setPage, isFetching: callsQuery.isFetching }} />
         </>
       )}
     </section>

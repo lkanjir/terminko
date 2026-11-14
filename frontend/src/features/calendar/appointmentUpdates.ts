@@ -44,7 +44,8 @@ export function buildReschedulePayload({
   const local = `${localDate}T${startTime}`;
   const startsAt = selectedSlot ? DateTime.fromISO(selectedSlot, { zone }) : DateTime.fromISO(local, { zone });
   if (!isAppointmentDurationValid(durationMinutes) || startsAt.toFormat("yyyy-MM-dd'T'HH:mm") !== local
-      || startsAt.minute % 5 !== 0 || startsAt.second !== 0 || startsAt.millisecond !== 0) {
+      || (!selectedSlot && startsAt.getPossibleOffsets().length !== 1)
+      || startsAt.minute % 15 !== 0 || startsAt.second !== 0 || startsAt.millisecond !== 0) {
     return null;
   }
   return { doctorId, startsAt: startsAt.toISO()!, durationMinutes };
