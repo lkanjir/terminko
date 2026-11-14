@@ -238,10 +238,16 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
       : null
   );
 
-  const calendarEvents = [
-    ...(canBook && showAvailability ? mapAvailabilityToEvents(availabilityQuery.data ?? []) : []),
+  const isBooking = inspectorTab === "appointment";
+  const scheduleEvents = [
     ...(showRules ? mapRulesToEvents(rulesQuery.data ?? []) : []),
     ...(showOverrides ? mapOverridesToEvents(overridesQuery.data ?? []) : []),
+  ];
+  const calendarEvents = [
+    ...(isBooking && visibleRange?.viewType !== "dayGridMonth"
+      ? scheduleEvents.map((event) => ({ ...event, display: "background" as const }))
+      : scheduleEvents),
+    ...(canBook && showAvailability ? mapAvailabilityToEvents(availabilityQuery.data ?? []) : []),
     ...(showAppointments ? mapAppointmentsToEvents(appointmentsQuery.data ?? []) : []),
     ...(draftRuleActive && inspectorTab === "rule" && editingRuleId == null ? mapDraftRuleToEvents(ruleForm) : []),
     ...(canBook && draftAppointmentActive && inspectorTab === "appointment" && selectedAppointmentId == null ? mapDraftAppointmentToEvents(appointmentForm, doctorZone) : []),
@@ -357,7 +363,7 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
     const kind = arg.event.extendedProps.kind as string | undefined;
     const sourceId = Number(arg.event.extendedProps.sourceId);
 
-    if (kind === "rule" && isAdmin) {
+    if (kind === "rule" && isAdmin && !isBooking) {
       const rule = rulesQuery.data?.find((item) => item.id === sourceId);
       if (rule) {
         editRule(rule);
@@ -365,7 +371,7 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
       return;
     }
 
-    if (kind === "override" && isAdmin) {
+    if (kind === "override" && isAdmin && !isBooking) {
       const override = overridesQuery.data?.find((item) => item.id === sourceId);
       if (override) {
         editOverride(override);
