@@ -1,4 +1,4 @@
-import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { isAxiosError } from "axios";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
@@ -8,11 +8,26 @@ import rrulePlugin from "@fullcalendar/rrule";
 import luxonPlugin from "@fullcalendar/luxon3";
 import type { DateSelectArg, DatesSetArg, EventClickArg } from "@fullcalendar/core";
 import { DateTime } from "luxon";
+import { useSearchParams } from "react-router-dom";
+import { useAuth } from "../auth/useAuth";
 import { AddIcon, CalendarIcon, TrashIcon } from "../components/icons";
 import { useDoctors } from "../hooks/useDoctors";
 import { useAvailability } from "../hooks/scheduling/useAvailability";
-import { useAppointments, useCreateAppointment, useUpdateAppointmentStatus } from "../hooks/scheduling/useAppointments";
-import { useCreateRule, useCreateRuleGroup, useDeleteRule, useRuleGroups, useRules, useUpdateRule } from "../hooks/scheduling/useScheduleRules";
+import { DoctorDeactivationAppointments } from "../features/calendar/DoctorDeactivationAppointments";
+import { useAppointment, useAppointments, useCreateAppointment, useUpdateAppointmentStatus } from "../hooks/scheduling/useAppointments";
+import { AppointmentDetailsEditor } from "../features/calendar/AppointmentDetailsEditor";
+import { AppointmentEmailHistory } from "../features/calendar/AppointmentEmailHistory";
+import { AppointmentRescheduleForm } from "../features/calendar/AppointmentRescheduleForm";
+import {
+  useCreateRule,
+  useCreateRuleGroup,
+  useDeleteRule,
+  useDeleteRuleGroup,
+  useRuleGroups,
+  useRules,
+  useUpdateRule,
+  useUpdateRuleGroup,
+} from "../hooks/scheduling/useScheduleRules";
 import { useDeleteOverride, useOverrides, useUpdateOverride, useUpdateOverrideRange } from "../hooks/scheduling/useScheduleOverrides";
 import type { Doctor } from "../types/doctor";
 import type { Appointment, AppointmentStatus } from "../types/scheduling/appointment";
@@ -52,6 +67,11 @@ const DEFAULT_ZONE = "Europe/Zagreb";
 
 type VisibleRange = ReturnType<typeof toVisibleRange> & {
   viewType: string;
+};
+
+type CalendarPosition = {
+  date: string;
+  view: string;
 };
 
 type InspectorTab = "rule" | "override" | "appointment";
@@ -103,16 +123,57 @@ function apiErrorMessage(error: unknown, fallback: string) {
 }
 
 export default function CalendarPage() {
+  const [searchParams] = useSearchParams();
+  const requestedDoctorId = Number(searchParams.get("doctorId"));
   const doctorsQuery = useDoctors();
   const doctors = useMemo(() => doctorsQuery.data ?? [], [doctorsQuery.data]);
-  const [selectedDoctorId, setSelectedDoctorId] = useState<number | null>(null);
-  const activeDoctorId = selectedDoctorId ?? doctors[0]?.id ?? null;
-  const doctor = selectedDoctor(doctors, activeDoctorId);
+  const doctor = selectedDoctor(doctors, requestedDoctorId) ?? doctors.find((item) => item.isActive) ?? doctors[0] ?? null;
+  const [calendarPosition, setCalendarPosition] = useState<CalendarPosition | null>(null);
+
+  return (
+    <DoctorCalendar
+      key={doctor?.id}
+      doctor={doctor}
+      doctors={doctors}
+      calendarPosition={calendarPosition}
+      onCalendarPositionChange={setCalendarPosition}
+    />
+  );
+}
+
+type DoctorCalendarProps = {
+  doctor: Doctor | null;
+  doctors: Doctor[];
+  calendarPosition: CalendarPosition | null;
+  onCalendarPositionChange: (position: CalendarPosition) => void;
+};
+
+function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionChange }: DoctorCalendarProps) {
+  const { isAdmin } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedDoctorId = Number(searchParams.get("doctorId"));
+  const activeDoctorId = doctor?.id ?? null;
+  const canBook = doctor?.isActive === true;
+  const reviewBookings = isAdmin && doctor != null && doctor.id === requestedDoctorId && searchParams.get("reviewBookings") === "true";
   const doctorZone = doctor?.timeZone ?? DEFAULT_ZONE;
   const currentDate = todayInZone(doctorZone);
+  const requestedAppointmentId = Number(searchParams.get("appointmentId"));
+  const requestedDate = searchParams.get("date") ?? "";
+  const initialAppointmentId = requestedDoctorId === activeDoctorId && Number.isSafeInteger(requestedAppointmentId) && requestedAppointmentId > 0
+    ? requestedAppointmentId
+    : null;
+  const calendarRef = useRef<FullCalendar>(null);
+  const inspectorRef = useRef<HTMLDivElement>(null);
+  const [initialPosition] = useState(() => {
+    const date = DateTime.fromISO(requestedDate, { zone: doctorZone });
+    return initialAppointmentId != null && date.isValid
+      ? { date: date.toISODate()!, view: calendarPosition?.view ?? "timeGridWeek" }
+      : calendarPosition;
+  });
 
   const [visibleRange, setVisibleRange] = useState<VisibleRange | null>(null);
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("rule");
+  const [selectedInspectorTab, setInspectorTab] = useState<InspectorTab | null>(null);
+  const inspectorTab = isAdmin ? selectedInspectorTab ?? (reviewBookings || initialAppointmentId != null ? "appointment" : "rule") : "appointment";
   const [showRules, setShowRules] = useState(true);
   const [showOverrides, setShowOverrides] = useState(true);
   const [showAppointments, setShowAppointments] = useState(true);
@@ -123,12 +184,15 @@ export default function CalendarPage() {
   const [newDateValue, setNewDateValue] = useState(currentDate);
   const [overrideForm, setOverrideForm] = useState<OverrideFormValues>(() => defaultOverrideForm(currentDate));
   const [selectedOverrideId, setSelectedOverrideId] = useState<number | null>(null);
-  const [appointmentForm, setAppointmentForm] = useState<AppointmentFormValues>(() => emptyAppointmentFormValues(currentDate, 30));
-  const [selectedAppointmentId, setSelectedAppointmentId] = useState<number | null>(null);
+  const [appointmentForm, setAppointmentForm] = useState<AppointmentFormValues>(() => emptyAppointmentFormValues(currentDate, doctor?.defaultAppointmentMinutes ?? 30));
+  const [selectedAppointmentId, setSelectedAppointmentId] = useState<number | null>(initialAppointmentId);
   const [selectedAppointmentSnapshot, setSelectedAppointmentSnapshot] = useState<Appointment | null>(null);
+  const [appointmentEditor, setAppointmentEditor] = useState<"details" | "reschedule" | null>(null);
   const [draftAppointmentActive, setDraftAppointmentActive] = useState(false);
   const [appointmentError, setAppointmentError] = useState<string | null>(null);
   const [newGroupName, setNewGroupName] = useState("");
+  const [renameGroupName, setRenameGroupName] = useState<string | null>(null);
+  const [ruleGroupError, setRuleGroupError] = useState<string | null>(null);
 
   const ruleGroupsQuery = useRuleGroups(activeDoctorId);
   const rulesQuery = useRules(activeDoctorId);
@@ -139,35 +203,54 @@ export default function CalendarPage() {
     to: visibleRange?.toDateTime ?? null,
     enabled: activeDoctorId != null,
   });
+  const appointmentQuery = useAppointment(selectedAppointmentId);
   const availabilityQuery = useAvailability({
     doctorId: activeDoctorId ?? undefined,
     from: visibleRange?.fromDateTime ?? null,
     to: visibleRange?.toDateTime ?? null,
     durationMinutes: doctor?.defaultAppointmentMinutes,
     limit: 200,
-    enabled: activeDoctorId != null && showAvailability && visibleRange?.viewType !== "dayGridMonth",
+    enabled: canBook && showAvailability && visibleRange?.viewType !== "dayGridMonth",
   });
 
   const createRule = useCreateRule(activeDoctorId ?? 0);
   const updateRule = useUpdateRule(activeDoctorId ?? 0);
   const deleteRule = useDeleteRule(activeDoctorId ?? 0);
   const createRuleGroup = useCreateRuleGroup(activeDoctorId ?? 0);
+  const updateRuleGroup = useUpdateRuleGroup(activeDoctorId ?? 0);
+  const deleteRuleGroup = useDeleteRuleGroup(activeDoctorId ?? 0);
   const updateOverride = useUpdateOverride(activeDoctorId ?? 0);
   const updateOverrideRange = useUpdateOverrideRange(activeDoctorId ?? 0);
   const deleteOverride = useDeleteOverride(activeDoctorId ?? 0);
   const createAppointment = useCreateAppointment();
   const updateAppointmentStatus = useUpdateAppointmentStatus();
+  const ruleGroups = ruleGroupsQuery.data ?? [];
+  const selectedRuleGroup = ruleGroups.find((group) => String(group.id) === ruleForm.groupId);
+  const ruleGroupUnavailable = ruleForm.groupId !== "" && ruleGroupsQuery.isSuccess && !selectedRuleGroup;
+  const ruleGroupPending = createRuleGroup.isPending || updateRuleGroup.isPending || deleteRuleGroup.isPending;
+  const ruleWritePending = createRule.isPending || updateRule.isPending || deleteRule.isPending;
 
   const queriedAppointment = appointmentsQuery.data?.find((appointment) => appointment.id === selectedAppointmentId) ?? null;
-  const selectedAppointment = queriedAppointment ?? (selectedAppointmentSnapshot?.id === selectedAppointmentId ? selectedAppointmentSnapshot : null);
+  const appointmentMissing = isAxiosError(appointmentQuery.error) && appointmentQuery.error.response?.status === 404;
+  const selectedAppointment = appointmentMissing ? null : appointmentQuery.data ?? queriedAppointment ?? (
+    selectedAppointmentSnapshot?.id === selectedAppointmentId && selectedAppointmentSnapshot?.doctorId === activeDoctorId
+      ? selectedAppointmentSnapshot
+      : null
+  );
 
-  const calendarEvents = [
-    ...(showAvailability ? mapAvailabilityToEvents(availabilityQuery.data ?? []) : []),
+  const isBooking = inspectorTab === "appointment";
+  const scheduleEvents = [
     ...(showRules ? mapRulesToEvents(rulesQuery.data ?? []) : []),
     ...(showOverrides ? mapOverridesToEvents(overridesQuery.data ?? []) : []),
+  ];
+  const calendarEvents = [
+    ...(isBooking && visibleRange?.viewType !== "dayGridMonth"
+      ? scheduleEvents.map((event) => ({ ...event, display: "background" as const }))
+      : scheduleEvents),
+    ...(canBook && showAvailability ? mapAvailabilityToEvents(availabilityQuery.data ?? []) : []),
     ...(showAppointments ? mapAppointmentsToEvents(appointmentsQuery.data ?? []) : []),
     ...(draftRuleActive && inspectorTab === "rule" && editingRuleId == null ? mapDraftRuleToEvents(ruleForm) : []),
-    ...(draftAppointmentActive && inspectorTab === "appointment" && selectedAppointmentId == null ? mapDraftAppointmentToEvents(appointmentForm, doctorZone) : []),
+    ...(canBook && draftAppointmentActive && inspectorTab === "appointment" && selectedAppointmentId == null ? mapDraftAppointmentToEvents(appointmentForm, doctorZone) : []),
   ];
 
   const loadingCalendar =
@@ -177,22 +260,22 @@ export default function CalendarPage() {
     (showAvailability && availabilityQuery.isLoading);
 
   function handleDoctorChange(event: ChangeEvent<HTMLSelectElement>) {
-    const value = event.target.value;
-    const nextDoctorId = value ? Number(value) : null;
-    const nextDoctor = selectedDoctor(doctors, nextDoctorId);
-    const nextCurrentDate = todayInZone(nextDoctor?.timeZone ?? DEFAULT_ZONE);
-    setSelectedDoctorId(nextDoctorId);
-    setEditingRuleId(null);
-    setSelectedOverrideId(null);
-    setDraftRuleActive(false);
-    setSelectedAppointmentId(null);
-    setSelectedAppointmentSnapshot(null);
-    setDraftAppointmentActive(false);
-    setAppointmentError(null);
-    setAppointmentForm(emptyAppointmentFormValues(nextCurrentDate, nextDoctor?.defaultAppointmentMinutes ?? 30));
+    const nextDoctorId = event.target.value;
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete("reviewBookings");
+      next.delete("appointmentId");
+      next.delete("date");
+      next.set("doctorId", nextDoctorId);
+      return next;
+    }, { replace: true });
   }
 
   function handleDatesSet(arg: DatesSetArg) {
+    const date = DateTime.fromJSDate(arg.view.calendar.getDate(), { zone: doctorZone }).toISODate();
+    if (date && (date !== calendarPosition?.date || arg.view.type !== calendarPosition?.view)) {
+      onCalendarPositionChange({ date, view: arg.view.type });
+    }
     setVisibleRange({
       ...toVisibleRange(arg.start, arg.end, doctorZone),
       viewType: arg.view.type,
@@ -216,6 +299,10 @@ export default function CalendarPage() {
       return;
     }
 
+    if (ruleGroupPending || ruleWritePending) {
+      return;
+    }
+
     const start = DateTime.fromJSDate(arg.start).setZone(doctorZone);
     const end = DateTime.fromJSDate(arg.end).setZone(doctorZone);
     const localDate = start.toISODate() ?? currentDate;
@@ -224,6 +311,8 @@ export default function CalendarPage() {
 
     setInspectorTab("rule");
     setEditingRuleId(null);
+    setRenameGroupName(null);
+    setRuleGroupError(null);
     setDraftRuleActive(true);
     setSelectedOverrideId(null);
     setSelectedAppointmentId(null);
@@ -243,6 +332,10 @@ export default function CalendarPage() {
   }
 
   function applyAppointmentSelection(arg: DateSelectArg) {
+    if (!canBook) {
+      return;
+    }
+
     const start = DateTime.fromJSDate(arg.start).setZone(doctorZone);
     const end = DateTime.fromJSDate(arg.end).setZone(doctorZone);
     const localDate = start.toISODate() ?? currentDate;
@@ -270,7 +363,7 @@ export default function CalendarPage() {
     const kind = arg.event.extendedProps.kind as string | undefined;
     const sourceId = Number(arg.event.extendedProps.sourceId);
 
-    if (kind === "rule") {
+    if (kind === "rule" && isAdmin && !isBooking) {
       const rule = rulesQuery.data?.find((item) => item.id === sourceId);
       if (rule) {
         editRule(rule);
@@ -278,7 +371,7 @@ export default function CalendarPage() {
       return;
     }
 
-    if (kind === "override") {
+    if (kind === "override" && isAdmin && !isBooking) {
       const override = overridesQuery.data?.find((item) => item.id === sourceId);
       if (override) {
         editOverride(override);
@@ -295,10 +388,16 @@ export default function CalendarPage() {
   }
 
   function editRule(rule: DoctorScheduleRule) {
+    if (ruleGroupPending || ruleWritePending) {
+      return;
+    }
+
     const dates = rule.dates.length > 0 ? rule.dates : [rule.dtstartDate];
     const weekdays = parseWeeklyDays(rule.rrule) ?? [weekdayForDate(rule.dtstartDate, doctorZone)];
     setInspectorTab("rule");
     setEditingRuleId(rule.id);
+    setRenameGroupName(null);
+    setRuleGroupError(null);
     setDraftRuleActive(false);
     setSelectedAppointmentId(null);
     setSelectedAppointmentSnapshot(null);
@@ -337,27 +436,36 @@ export default function CalendarPage() {
   }
 
   function editAppointment(appointment: Appointment) {
-    const startsAt = DateTime.fromISO(appointment.startsAt).setZone(doctorZone);
-    const endsAt = DateTime.fromISO(appointment.endsAt).setZone(doctorZone);
-    const durationMinutes = Math.round(endsAt.diff(startsAt, "minutes").minutes);
-
     setInspectorTab("appointment");
     setSelectedAppointmentId(appointment.id);
     setSelectedAppointmentSnapshot(appointment);
+    setAppointmentEditor(null);
     setSelectedOverrideId(null);
     setEditingRuleId(null);
     setDraftRuleActive(false);
     setDraftAppointmentActive(false);
+    setAppointmentForm(emptyAppointmentFormValues(currentDate, doctor?.defaultAppointmentMinutes ?? 30));
     setAppointmentError(null);
-    setAppointmentForm({
-      localDate: startsAt.toISODate() ?? appointment.localDate,
-      startTime: startsAt.toFormat("HH:mm"),
-      durationMinutes: Number.isFinite(durationMinutes) && durationMinutes > 0 ? durationMinutes : doctor?.defaultAppointmentMinutes ?? 30,
-      patientName: appointment.patientName ?? "",
-      patientPhone: appointment.patientPhone ?? "",
-      reason: appointment.reason ?? "",
-      idempotencyKey: appointment.idempotencyKey ?? createAppointmentIdempotencyKey(),
-    });
+  }
+
+  function handleAppointmentRescheduled(appointment: Appointment) {
+    setAppointmentEditor(null);
+    if (appointment.doctorId === activeDoctorId) {
+      setShowAppointments(true);
+      calendarRef.current?.getApi().gotoDate(appointment.startsAt);
+      editAppointment(appointment);
+    }
+
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (appointment.doctorId !== activeDoctorId) {
+        next.delete("reviewBookings");
+      }
+      next.set("doctorId", String(appointment.doctorId));
+      next.set("appointmentId", String(appointment.id));
+      next.set("date", appointment.localDate);
+      return next;
+    }, { replace: true });
   }
 
   function updateRuleForm<K extends keyof RuleFormValues>(key: K, value: RuleFormValues[K]) {
@@ -410,7 +518,7 @@ export default function CalendarPage() {
   async function handleRuleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (activeDoctorId == null) {
+    if (activeDoctorId == null || ruleGroupPending || ruleWritePending || ruleGroupUnavailable || renameGroupName != null) {
       return;
     }
 
@@ -437,7 +545,7 @@ export default function CalendarPage() {
   }
 
   async function handleDeleteRule() {
-    if (editingRuleId == null || !window.confirm("Delete this schedule rule?")) {
+    if (editingRuleId == null || ruleGroupPending || ruleWritePending || !window.confirm("Delete this schedule rule?")) {
       return;
     }
 
@@ -447,17 +555,78 @@ export default function CalendarPage() {
   }
 
   async function handleCreateGroup() {
-    if (activeDoctorId == null || newGroupName.trim() === "") {
+    const name = newGroupName.trim();
+    if (!isAdmin || activeDoctorId == null || ruleGroupPending || ruleWritePending || !name) {
       return;
     }
 
-    const group = await createRuleGroup.mutateAsync({ name: newGroupName.trim() });
-    setRuleForm((prev) => ({ ...prev, groupId: String(group.id) }));
-    setNewGroupName("");
+    setRuleGroupError(null);
+    try {
+      const group = await createRuleGroup.mutateAsync({ name });
+      setRuleForm((prev) => ({ ...prev, groupId: String(group.id) }));
+      setNewGroupName("");
+    } catch (error) {
+      setRuleGroupError(apiErrorMessage(error, "Could not create the group."));
+    }
+  }
+
+  async function handleRenameGroup() {
+    const name = renameGroupName?.trim();
+    if (!isAdmin || !selectedRuleGroup || ruleGroupPending || ruleWritePending || !name) {
+      return;
+    }
+
+    setRuleGroupError(null);
+    try {
+      await updateRuleGroup.mutateAsync({ groupId: selectedRuleGroup.id, payload: { name } });
+      setRenameGroupName(null);
+    } catch (error) {
+      if (isAxiosError(error) && error.response?.status === 404) {
+        clearRuleGroupSelection(selectedRuleGroup.id);
+      }
+      setRuleGroupError(apiErrorMessage(error, "Could not rename the group."));
+    }
+  }
+
+  async function handleDeleteGroup() {
+    if (!isAdmin || !selectedRuleGroup || ruleGroupPending || ruleWritePending) {
+      return;
+    }
+    if (!window.confirm(`Delete the group "${selectedRuleGroup.name}"? Its rules will become ungrouped and active rules will stay active.`)) {
+      return;
+    }
+
+    setRuleGroupError(null);
+    try {
+      await deleteRuleGroup.mutateAsync(selectedRuleGroup.id);
+      clearRuleGroupSelection(selectedRuleGroup.id);
+    } catch (error) {
+      if (isAxiosError(error) && error.response?.status === 404) {
+        clearRuleGroupSelection(selectedRuleGroup.id);
+      }
+      setRuleGroupError(apiErrorMessage(error, "Could not delete the group."));
+    }
+  }
+
+  function clearRuleGroupSelection(groupId: number) {
+    setRuleForm((prev) => prev.groupId === String(groupId) ? { ...prev, groupId: "" } : prev);
+    setRenameGroupName(null);
+  }
+
+  function handleRuleGroupChange(groupId: string) {
+    updateRuleForm("groupId", groupId);
+    setRenameGroupName(null);
+    setRuleGroupError(null);
   }
 
   function clearRuleForm() {
+    if (ruleGroupPending || ruleWritePending) {
+      return;
+    }
+
     setEditingRuleId(null);
+    setRenameGroupName(null);
+    setRuleGroupError(null);
     setDraftRuleActive(false);
     setRuleForm(emptyRuleFormValues(currentDate, doctorZone));
     setNewDateValue(currentDate);
@@ -545,6 +714,11 @@ export default function CalendarPage() {
       return;
     }
 
+    if (!canBook) {
+      setAppointmentError("This doctor is inactive and cannot accept new appointments.");
+      return;
+    }
+
     const validationError = validateAppointmentForm(appointmentForm);
     if (validationError) {
       setAppointmentError(validationError);
@@ -578,14 +752,26 @@ export default function CalendarPage() {
   function clearAppointmentForm() {
     setSelectedAppointmentId(null);
     setSelectedAppointmentSnapshot(null);
+    setAppointmentEditor(null);
     setDraftAppointmentActive(false);
     setAppointmentError(null);
     setAppointmentForm(emptyAppointmentFormValues(currentDate, doctor?.defaultAppointmentMinutes ?? 30));
+    if (initialAppointmentId != null) {
+      setSearchParams((previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete("appointmentId");
+        next.delete("date");
+        return next;
+      }, { replace: true });
+    }
   }
 
   const selectedRuleName = editingRuleId == null ? "New schedule rule" : "Edit schedule rule";
   const selectedOverrideName = selectedOverrideId == null ? "New override" : "Edit override";
   const selectedAppointmentName = selectedAppointmentId == null ? "New appointment" : `Appointment #${selectedAppointmentId}`;
+  const appointmentZone = selectedDoctor(doctors, selectedAppointment?.doctorId ?? null)?.timeZone ?? doctorZone;
+  const appointmentStarts = selectedAppointment ? DateTime.fromISO(selectedAppointment.startsAt, { zone: appointmentZone }) : null;
+  const appointmentCanReschedule = selectedAppointment?.status === "PENDING" || selectedAppointment?.status === "CONFIRMED";
 
   return (
     <section className="grid gap-5 px-1 md:px-4">
@@ -606,10 +792,10 @@ export default function CalendarPage() {
           <label className="grid gap-1 text-sm font-medium text-slate-700">
             Doctor
             <select value={activeDoctorId ?? ""} onChange={handleDoctorChange} className="rounded border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm">
-              <option value="">Select doctor</option>
+              <option value="" disabled>Select doctor</option>
               {doctors.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.fullName}
+                  {item.fullName}{item.isActive ? "" : " (inactive)"}
                 </option>
               ))}
             </select>
@@ -625,6 +811,19 @@ export default function CalendarPage() {
         </div>
       </header>
 
+      {reviewBookings && doctor && (
+        <DoctorDeactivationAppointments
+          key={doctor.id}
+          doctor={doctor}
+          onSelect={(appointment) => {
+            setShowAppointments(true);
+            calendarRef.current?.getApi().gotoDate(appointment.startsAt);
+            editAppointment(appointment);
+            inspectorRef.current?.scrollIntoView({ block: "nearest" });
+          }}
+        />
+      )}
+
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
         <div className="min-w-0 rounded-lg bg-white p-3 shadow-lg">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
@@ -632,7 +831,7 @@ export default function CalendarPage() {
               <ToggleButton label="Rules" checked={showRules} onChange={setShowRules} />
               <ToggleButton label="Overrides" checked={showOverrides} onChange={setShowOverrides} />
               <ToggleButton label="Appointments" checked={showAppointments} onChange={setShowAppointments} />
-              <ToggleButton label="Availability" checked={showAvailability} onChange={setShowAvailability} />
+              {canBook && <ToggleButton label="Availability" checked={showAvailability} onChange={setShowAvailability} />}
             </div>
 
             <div className="text-sm text-slate-500">
@@ -641,12 +840,14 @@ export default function CalendarPage() {
           </div>
 
           <FullCalendar
+            ref={calendarRef}
             plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, rrulePlugin, luxonPlugin]}
-            initialView="timeGridWeek"
+            initialDate={initialPosition?.date}
+            initialView={initialPosition?.view ?? "timeGridWeek"}
             timeZone={doctorZone}
             firstDay={1}
             nowIndicator
-            selectable
+            selectable={inspectorTab === "appointment" ? canBook : isAdmin}
             selectMirror
             allDaySlot
             slotMinTime="06:00:00"
@@ -666,30 +867,32 @@ export default function CalendarPage() {
         </div>
 
         <aside className="grid content-start gap-4">
-          <div className="rounded-lg bg-white p-4 shadow-lg">
-            <div className="grid grid-cols-3 rounded border border-slate-200 bg-slate-50 p-1 text-sm font-semibold">
-              <button
-                type="button"
-                onClick={() => setInspectorTab("rule")}
-                className={inspectorTab === "rule" ? "rounded bg-white px-3 py-2 text-blue-700 shadow-sm" : "rounded px-3 py-2 text-slate-500"}
-              >
-                Rules
-              </button>
-              <button
-                type="button"
-                onClick={() => setInspectorTab("override")}
-                className={inspectorTab === "override" ? "rounded bg-white px-3 py-2 text-blue-700 shadow-sm" : "rounded px-3 py-2 text-slate-500"}
-              >
-                Overrides
-              </button>
-              <button
-                type="button"
-                onClick={showAppointmentInspector}
-                className={inspectorTab === "appointment" ? "rounded bg-white px-3 py-2 text-blue-700 shadow-sm" : "rounded px-3 py-2 text-slate-500"}
-              >
-                Appointments
-              </button>
-            </div>
+          <div ref={inspectorRef} className="rounded-lg bg-white p-4 shadow-lg">
+            {isAdmin && (
+              <div className="grid grid-cols-3 rounded border border-slate-200 bg-slate-50 p-1 text-sm font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setInspectorTab("rule")}
+                  className={inspectorTab === "rule" ? "rounded bg-white px-3 py-2 text-blue-700 shadow-sm" : "rounded px-3 py-2 text-slate-500"}
+                >
+                  Rules
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInspectorTab("override")}
+                  className={inspectorTab === "override" ? "rounded bg-white px-3 py-2 text-blue-700 shadow-sm" : "rounded px-3 py-2 text-slate-500"}
+                >
+                  Overrides
+                </button>
+                <button
+                  type="button"
+                  onClick={showAppointmentInspector}
+                  className={inspectorTab === "appointment" ? "rounded bg-white px-3 py-2 text-blue-700 shadow-sm" : "rounded px-3 py-2 text-slate-500"}
+                >
+                  Appointments
+                </button>
+              </div>
+            )}
 
             {inspectorTab === "rule" ? (
               <form className="mt-4 grid gap-4" onSubmit={handleRuleSubmit}>
@@ -703,9 +906,17 @@ export default function CalendarPage() {
                 <div className="grid gap-2">
                   <label className="grid gap-1 text-sm font-medium text-slate-700">
                     Group
-                    <select value={ruleForm.groupId} onChange={(event) => updateRuleForm("groupId", event.target.value)} className="rounded border border-slate-300 px-3 py-2">
+                    <select
+                      value={ruleForm.groupId}
+                      onChange={(event) => handleRuleGroupChange(event.target.value)}
+                      disabled={ruleGroupPending || ruleWritePending}
+                      className="rounded border border-slate-300 px-3 py-2"
+                    >
                       <option value="">No group</option>
-                      {(ruleGroupsQuery.data ?? []).map((group) => (
+                      {ruleForm.groupId !== "" && !selectedRuleGroup && (
+                        <option value={ruleForm.groupId} disabled>{ruleGroupUnavailable ? "Group unavailable" : "Loading group…"}</option>
+                      )}
+                      {ruleGroups.map((group) => (
                         <option key={group.id} value={group.id}>
                           {group.name}
                         </option>
@@ -713,17 +924,89 @@ export default function CalendarPage() {
                     </select>
                   </label>
 
-                  <div className="grid grid-cols-[1fr_auto] gap-2">
-                    <input
-                      value={newGroupName}
-                      onChange={(event) => setNewGroupName(event.target.value)}
-                      placeholder="New group"
-                      className="rounded border border-slate-300 px-3 py-2 text-sm"
-                    />
-                    <button type="button" onClick={() => void handleCreateGroup()} className="rounded bg-slate-800 px-3 py-2 text-sm font-semibold text-white">
-                      Add
-                    </button>
-                  </div>
+                  {selectedRuleGroup && (
+                    renameGroupName == null ? (
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRuleGroupError(null);
+                            setRenameGroupName(selectedRuleGroup.name);
+                          }}
+                          disabled={ruleGroupPending || ruleWritePending}
+                          className="rounded border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                        >
+                          Rename group
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteGroup()}
+                          disabled={ruleGroupPending || ruleWritePending}
+                          className="rounded border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                        >
+                          Delete group
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="grid gap-2 rounded border border-slate-200 p-3">
+                        <label className="grid gap-1 text-sm font-medium text-slate-700">
+                          Group name
+                          <input
+                            value={renameGroupName}
+                            onChange={(event) => setRenameGroupName(event.target.value)}
+                            maxLength={200}
+                            disabled={ruleGroupPending}
+                            className="rounded border border-slate-300 px-3 py-2"
+                          />
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void handleRenameGroup()}
+                            disabled={ruleGroupPending || !renameGroupName.trim() || renameGroupName.trim() === selectedRuleGroup.name}
+                            className="rounded bg-slate-800 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                          >
+                            Save group name
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRenameGroupName(null);
+                              setRuleGroupError(null);
+                            }}
+                            disabled={ruleGroupPending}
+                            className="rounded border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"
+                          >
+                            Cancel rename
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  )}
+
+                  {renameGroupName == null && (
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                      <input
+                        value={newGroupName}
+                        onChange={(event) => setNewGroupName(event.target.value)}
+                        aria-label="New group name"
+                        placeholder="New group"
+                        maxLength={200}
+                        disabled={activeDoctorId == null || ruleGroupPending || ruleWritePending}
+                        className="rounded border border-slate-300 px-3 py-2 text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleCreateGroup()}
+                        disabled={activeDoctorId == null || ruleGroupPending || ruleWritePending || !newGroupName.trim()}
+                        className="rounded bg-slate-800 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  )}
+                  {ruleGroupUnavailable && <p className="text-sm text-amber-800">Choose another group or select No group.</p>}
+                  {ruleGroupError && <p role="alert" className="text-sm text-red-700">{ruleGroupError}</p>}
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-sm">
@@ -790,11 +1073,11 @@ export default function CalendarPage() {
                 />
 
                 <div className="grid grid-cols-[1fr_auto] gap-2">
-                  <button type="submit" disabled={createRule.isPending || updateRule.isPending || activeDoctorId == null} className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300">
+                  <button type="submit" disabled={ruleWritePending || ruleGroupPending || ruleGroupUnavailable || renameGroupName != null || activeDoctorId == null} className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300">
                     {editingRuleId == null ? "Create rule" : "Save rule"}
                   </button>
                   {editingRuleId != null && (
-                    <button type="button" onClick={() => void handleDeleteRule()} className="rounded border border-red-200 px-3 py-2 text-red-700 hover:bg-red-50">
+                    <button type="button" onClick={() => void handleDeleteRule()} disabled={ruleWritePending || ruleGroupPending} className="rounded border border-red-200 px-3 py-2 text-red-700 hover:bg-red-50 disabled:opacity-50">
                       <TrashIcon color="#b91c1c" />
                     </button>
                   )}
@@ -879,16 +1162,92 @@ export default function CalendarPage() {
                   )}
                 </div>
               </form>
+            ) : selectedAppointmentId != null ? (
+              <div className="mt-4 grid gap-4">
+                <PanelHeading title={selectedAppointmentName} actionLabel="Clear" onAction={clearAppointmentForm} />
+                {appointmentMissing ? (
+                  <p role="alert" className="text-sm text-red-700">This appointment no longer exists.</p>
+                ) : selectedAppointment ? (
+                  <>
+                    <p className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                      <strong>{statusLabel(selectedAppointment.status)}</strong> · {selectedAppointment.doctorName}
+                    </p>
+                    <dl className="grid gap-3 break-words text-sm sm:grid-cols-2">
+                      <div><dt className="font-medium">Starts</dt><dd>{appointmentStarts?.toLocaleString(DateTime.DATETIME_MED)} {appointmentStarts?.offsetNameShort}</dd></div>
+                      <div><dt className="font-medium">Duration</dt><dd>{Math.round((Date.parse(selectedAppointment.endsAt) - Date.parse(selectedAppointment.startsAt)) / 60_000)} min</dd></div>
+                      <div><dt className="font-medium">Patient name</dt><dd>{selectedAppointment.patientName || "—"}</dd></div>
+                      <div><dt className="font-medium">Patient phone</dt><dd>{selectedAppointment.patientPhone || "—"}</dd></div>
+                      <div><dt className="font-medium">Patient email</dt><dd>{selectedAppointment.patientEmail || "—"}</dd></div>
+                      <div><dt className="font-medium">Reason</dt><dd>{selectedAppointment.reason || "—"}</dd></div>
+                    </dl>
+                    {isAdmin && (
+                      appointmentEditor === "details" ? (
+                        <AppointmentDetailsEditor
+                          key={selectedAppointment.id}
+                          appointment={selectedAppointment}
+                          onSaved={editAppointment}
+                          onCancel={() => setAppointmentEditor(null)}
+                        />
+                      ) : appointmentEditor === "reschedule" ? (
+                        <AppointmentRescheduleForm
+                          key={selectedAppointment.id}
+                          appointment={selectedAppointment}
+                          doctors={doctors}
+                          onSaved={handleAppointmentRescheduled}
+                          onCancel={() => setAppointmentEditor(null)}
+                        />
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" disabled={updateAppointmentStatus.isPending} onClick={() => setAppointmentEditor("details")} className="rounded border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50">
+                            Edit patient details
+                          </button>
+                          {appointmentCanReschedule && (
+                            <button type="button" disabled={updateAppointmentStatus.isPending} onClick={() => setAppointmentEditor("reschedule")} className="rounded border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50">
+                              Reschedule appointment
+                            </button>
+                          )}
+                        </div>
+                      )
+                    )}
+                    {appointmentError && <p role="alert" className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{appointmentError}</p>}
+                    {!appointmentEditor && (
+                      appointmentStatusActions(selectedAppointment.status).length > 0 ? (
+                        <div className="grid gap-2">
+                          <span className="text-sm font-medium text-slate-700">Status actions</span>
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {appointmentStatusActions(selectedAppointment.status).map((action) => (
+                              <button
+                                key={action.status}
+                                type="button"
+                                onClick={() => void handleAppointmentStatusChange(action.status)}
+                                disabled={updateAppointmentStatus.isPending}
+                                className={statusActionClass(action.status)}
+                              >
+                                {action.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">No status actions available.</p>
+                      )
+                    )}
+                    {isAdmin && (
+                      <AppointmentEmailHistory key={selectedAppointment.id} appointment={selectedAppointment} zone={appointmentZone} />
+                    )}
+                  </>
+                ) : (
+                  <p role="status" className="text-sm text-slate-600">{appointmentQuery.isError ? "Could not load the appointment." : "Loading appointment…"}</p>
+                )}
+              </div>
             ) : (
               <form className="mt-4 grid gap-4" onSubmit={handleAppointmentSubmit}>
                 <PanelHeading title={selectedAppointmentName} actionLabel="Clear" onAction={clearAppointmentForm} />
 
-                {selectedAppointment && (
-                  <div className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-                    <span className="font-semibold">{statusLabel(selectedAppointment.status)}</span>
-                    <span className="mx-2 text-slate-300">/</span>
-                    {selectedAppointment.doctorName}
-                  </div>
+                {!canBook && doctor && (
+                  <p className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    This doctor is inactive and cannot accept new appointments.
+                  </p>
                 )}
 
                 <div className="grid grid-cols-2 gap-3">
@@ -899,7 +1258,7 @@ export default function CalendarPage() {
                       value={appointmentForm.localDate}
                       onChange={(event) => updateAppointmentForm("localDate", event.target.value)}
                       required
-                      disabled={selectedAppointmentId != null}
+                      disabled={!canBook}
                       className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                     />
                   </label>
@@ -910,7 +1269,7 @@ export default function CalendarPage() {
                       value={appointmentForm.startTime}
                       onChange={(event) => updateAppointmentForm("startTime", event.target.value)}
                       required
-                      disabled={selectedAppointmentId != null}
+                      disabled={!canBook}
                       className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                     />
                   </label>
@@ -926,7 +1285,7 @@ export default function CalendarPage() {
                     value={appointmentForm.durationMinutes}
                     onChange={(event) => updateAppointmentForm("durationMinutes", Number(event.target.value))}
                     required
-                    disabled={selectedAppointmentId != null}
+                    disabled={!canBook}
                     className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                   />
                 </label>
@@ -937,7 +1296,7 @@ export default function CalendarPage() {
                     <input
                       value={appointmentForm.patientName}
                       onChange={(event) => updateAppointmentForm("patientName", event.target.value)}
-                      disabled={selectedAppointmentId != null}
+                      disabled={!canBook}
                       className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                     />
                   </label>
@@ -946,7 +1305,18 @@ export default function CalendarPage() {
                     <input
                       value={appointmentForm.patientPhone}
                       onChange={(event) => updateAppointmentForm("patientPhone", event.target.value)}
-                      disabled={selectedAppointmentId != null}
+                      disabled={!canBook}
+                      className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-sm font-medium text-slate-700">
+                    Patient email (optional)
+                    <input
+                      type="email"
+                      maxLength={320}
+                      value={appointmentForm.patientEmail}
+                      onChange={(event) => updateAppointmentForm("patientEmail", event.target.value)}
+                      disabled={!canBook}
                       className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                     />
                   </label>
@@ -958,41 +1328,20 @@ export default function CalendarPage() {
                     value={appointmentForm.reason}
                     onChange={(event) => updateAppointmentForm("reason", event.target.value)}
                     rows={3}
-                    disabled={selectedAppointmentId != null}
+                    disabled={!canBook}
                     className="resize-none rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                   />
                 </label>
 
                 {appointmentError && <p className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{appointmentError}</p>}
 
-                {selectedAppointmentId == null ? (
-                  <button
-                    type="submit"
-                    disabled={createAppointment.isPending || activeDoctorId == null}
-                    className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300"
-                  >
-                    Book appointment
-                  </button>
-                ) : selectedAppointment && appointmentStatusActions(selectedAppointment.status).length > 0 ? (
-                  <div className="grid gap-2">
-                    <span className="text-sm font-medium text-slate-700">Status actions</span>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {appointmentStatusActions(selectedAppointment.status).map((action) => (
-                        <button
-                          key={action.status}
-                          type="button"
-                          onClick={() => void handleAppointmentStatusChange(action.status)}
-                          disabled={updateAppointmentStatus.isPending}
-                          className={statusActionClass(action.status)}
-                        >
-                          {action.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <p className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">No status actions available.</p>
-                )}
+                <button
+                  type="submit"
+                  disabled={createAppointment.isPending || !canBook}
+                  className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300"
+                >
+                  Book appointment
+                </button>
               </form>
             )}
           </div>
@@ -1001,15 +1350,25 @@ export default function CalendarPage() {
             <h2 className="text-sm font-semibold uppercase text-slate-500">Current rules</h2>
             <div className="mt-3 grid gap-2">
               {(rulesQuery.data ?? []).length === 0 && <p className="text-sm text-slate-500">No schedule rules for this doctor.</p>}
-              {(rulesQuery.data ?? []).map((rule) => (
-                <button key={rule.id} type="button" onClick={() => editRule(rule)} className="rounded border border-slate-200 px-3 py-2 text-left text-sm hover:border-blue-300 hover:bg-blue-50">
-                  <span className="font-semibold text-slate-900">{rule.name}</span>
-                  <span className="ml-2 text-xs text-slate-500">{rule.recurrenceType}</span>
-                  <span className="mt-1 block text-xs text-slate-500">
-                    {timeInputValue(rule.startTime)}-{timeInputValue(rule.endTime)}
-                  </span>
-                </button>
-              ))}
+              {(rulesQuery.data ?? []).map((rule) => {
+                const content = (
+                  <>
+                    <span className="font-semibold text-slate-900">{rule.name}</span>
+                    <span className="ml-2 text-xs text-slate-500">{rule.recurrenceType}</span>
+                    <span className="mt-1 block text-xs text-slate-500">
+                      {timeInputValue(rule.startTime)}-{timeInputValue(rule.endTime)}
+                    </span>
+                  </>
+                );
+                const cardClass = "rounded border border-slate-200 px-3 py-2 text-left text-sm";
+                return isAdmin ? (
+                  <button key={rule.id} type="button" onClick={() => editRule(rule)} className={`${cardClass} hover:border-blue-300 hover:bg-blue-50`}>
+                    {content}
+                  </button>
+                ) : (
+                  <div key={rule.id} className={cardClass}>{content}</div>
+                );
+              })}
             </div>
           </div>
         </aside>

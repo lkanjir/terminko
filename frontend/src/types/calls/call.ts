@@ -1,4 +1,5 @@
 export type CallStatus="IN_PROGRESS"|"CREATED"|"COMPLETED"|"FAILED"|"MISSED";
+export type UnsuccessfulCallStatus = Extract<CallStatus, "FAILED" | "MISSED">;
 
 export interface Call{
     id:number,
@@ -23,4 +24,12 @@ export interface UpdateCallPayload{
     elevenLabsConversationId?:string,
     callerPhone?:string,
     status?:string,
+}
+
+export interface UpdateCallStatusPayload {
+    status: UnsuccessfulCallStatus;
+    endedAt: string;
+    durationSeconds?: number;
+    summary?: string;
+    outcome?: string;
 }

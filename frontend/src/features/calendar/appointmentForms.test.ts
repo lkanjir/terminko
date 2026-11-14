@@ -9,13 +9,14 @@ import {
 import { DateTime } from "luxon";
 
 describe("calendar appointment forms", () => {
-  it("builds confirmed admin appointment payloads in the doctor timezone", () => {
+  it("builds confirmed appointments in the doctor timezone and leaves source to the backend", () => {
     const payload = buildAppointmentPayload(
       {
         ...emptyAppointmentFormValues("2026-05-26", 30),
         startTime: "09:15",
         patientName: " Ivan Ilic ",
         patientPhone: " ",
+        patientEmail: " ivan@example.com ",
         reason: " Control ",
         idempotencyKey: "calendar-test-key",
       },
@@ -29,11 +30,20 @@ describe("calendar appointment forms", () => {
       durationMinutes: 30,
       patientName: "Ivan Ilic",
       patientPhone: undefined,
+      patientEmail: "ivan@example.com",
       reason: "Control",
-      source: "ADMIN",
       status: "CONFIRMED",
       idempotencyKey: "calendar-test-key",
     });
+    expect(payload).not.toHaveProperty("source");
+  });
+
+  it("omits an empty optional email from the API request", () => {
+    const payload = buildAppointmentPayload({
+      ...emptyAppointmentFormValues("2026-05-26", 30),
+      patientEmail: " ",
+    }, 3, "Europe/Zagreb");
+    expect(JSON.parse(JSON.stringify(payload))).not.toHaveProperty("patientEmail");
   });
 
   it("requires either patient name or phone", () => {

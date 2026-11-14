@@ -18,6 +18,9 @@ export const doctorService = {
     update(id:number,payload:UpdateDoctorPayload):Promise<Doctor>{
         return api.put(`${doctorsPath}/${id}`,payload).then((r)=>r.data);
     },
+    updateActive(id: number, active: boolean): Promise<Doctor> {
+        return api.patch<Doctor>(`${doctorsPath}/${id}/active`, { active }).then((response) => response.data);
+    },
     delete(id:number):Promise<void>{
         return api.delete(`${doctorsPath}/${id}`).then((r)=>r.data);
     },

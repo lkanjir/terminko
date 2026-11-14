@@ -11,5 +11,5 @@ export interface CreateDoctorScheduleRuleGroupPayload{
 }
 
 export interface UpdateDoctorScheduleRuleGroupPayload{
-    name?:string,
+    name:string,
 }

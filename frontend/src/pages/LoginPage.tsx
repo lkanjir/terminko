@@ -32,7 +32,7 @@ export default function LoginPage() {
 
           <button
             type="button"
-            onClick={() => void auth.login()}
+            onClick={() => void auth.login({ redirectUri: window.location.origin + redirectTo })}
             disabled={!auth.isConfigured}
             className="mt-6 w-full rounded bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
           >

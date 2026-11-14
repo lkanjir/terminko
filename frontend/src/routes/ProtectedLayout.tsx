@@ -6,8 +6,8 @@ export default function ProtectedLayout() {
   const auth = useAuth();
   const location = useLocation();
 
-  if (auth.isConfigured && !auth.isAuthenticated) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!auth.isAuthenticated) {
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search + location.hash }} />;
   }
 
   return <Layout />;

@@ -1,6 +1,7 @@
 import { useQuery,useMutation,useQueryClient } from "@tanstack/react-query";
 import { doctorsPath,doctorService } from "../services/doctorService";
-import type { UpdateDoctorPayload } from "../types/doctor";
+import type { Doctor, UpdateDoctorPayload } from "../types/doctor";
+import { availabilityPath } from "../services/scheduling/availabilityService";
 
 export function useDoctors(){
     return useQuery({
@@ -29,6 +30,24 @@ export function useUpdateDoctor(){
     return useMutation({
         mutationFn:({id,payload}:{id:number,payload:UpdateDoctorPayload})=>doctorService.update(id,payload),
         onSuccess:()=>queryClient.invalidateQueries({queryKey:[doctorsPath]})
+    });
+}
+
+export function useUpdateDoctorActive() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({ id, active }: { id: number; active: boolean }) => doctorService.updateActive(id, active),
+        onSuccess: async (doctor) => {
+            queryClient.setQueryData([doctorsPath, doctor.id], doctor);
+            queryClient.setQueryData<Doctor[]>([doctorsPath], (doctors) =>
+                doctors?.map((item) => item.id === doctor.id ? doctor : item),
+            );
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: [doctorsPath] }),
+                queryClient.invalidateQueries({ queryKey: [availabilityPath] }),
+            ]);
+        },
     });
 }
 
