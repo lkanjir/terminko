@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { apiErrorMessage } from "../services/apiError";
 import { useAuth } from "../auth/useAuth";
 import { AddIcon, CheckmarkIcon, DoctorsIcon, ModifyIcon, SpecializationsIcon, TrashIcon } from "../components/icons";
 import Modal from "../components/ui/Modal";
@@ -24,6 +25,8 @@ const SpecializationsPage = () => {
   const specializations = specializationsQuery.data ?? [];
   const doctors = doctorsQuery.data ?? [];
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
   const [selectedSpecialization, setSelectedSpecialization] = useState<Specialization | null>(null);
 
@@ -89,7 +92,9 @@ const SpecializationsPage = () => {
       return;
     }
 
-    await deleteSpecialization.mutateAsync(id);
+    setDeleteError(null);
+    try { await deleteSpecialization.mutateAsync(id); }
+    catch (error) { setDeleteError(apiErrorMessage(error, "Could not delete the specialization.")); }
   }
 
   const specializationColumns: DataTableColumn<Specialization>[] = [
@@ -158,13 +163,14 @@ const SpecializationsPage = () => {
 
       <DashboardCardsSection cards={cardData} />
 
+      {deleteError && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{deleteError}</p>}
       <DataTable data={specializations} columns={isAdmin ? specializationColumns : specializationColumns.filter((column) => column.id !== "actions")} getRowKey={(specialization) => specialization.id} />
 
       <Modal isOpen={isAdmin && isModalOpen} onClose={closeModal} title={modalMode === "create" ? "Add Specialization" : "Edit Specialization"}>
         <SpecializationForm
           mode={modalMode}
           initialData={selectedSpecialization}
-          onSubmit={modalMode === "create" ? (data) => void handleCreate(data) : (data) => void handleUpdate(data)}
+          onSubmit={modalMode === "create" ? handleCreate : handleUpdate}
           onCancel={closeModal}
         />
       </Modal>

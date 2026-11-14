@@ -10,6 +10,7 @@ export type AppointmentFormValues = {
   patientEmail: string;
   reason: string;
   idempotencyKey: string;
+  utcOffsetMinutes?: number;
 };
 
 export type AppointmentStatusAction = {
@@ -33,9 +34,11 @@ export function emptyAppointmentFormValues(localDate: string, durationMinutes: n
 }
 
 export function buildAppointmentPayload(values: AppointmentFormValues, doctorId: number, zone: string): CreateAppointmentPayload {
+  const startsAt = appointmentStartsAtIso(values, zone);
+  if (!startsAt) throw new Error("Choose a valid appointment time and UTC offset.");
   return {
     doctorId,
-    startsAt: appointmentStartsAtIso(values, zone),
+    startsAt,
     durationMinutes: values.durationMinutes,
     patientName: normalizeOptional(values.patientName),
     patientPhone: normalizeOptional(values.patientPhone),
@@ -46,20 +49,37 @@ export function buildAppointmentPayload(values: AppointmentFormValues, doctorId:
   };
 }
 
-export function appointmentStartsAtIso(values: Pick<AppointmentFormValues, "localDate" | "startTime">, zone: string) {
-  const startsAt = DateTime.fromISO(`${values.localDate}T${normalizeTime(values.startTime)}`, { zone });
-  return startsAt.toISO() ?? `${values.localDate}T${normalizeTime(values.startTime)}`;
+type AppointmentTime = Pick<AppointmentFormValues, "localDate" | "startTime" | "utcOffsetMinutes">;
+
+export function appointmentStartOptions(values: AppointmentTime, zone: string): DateTime[] {
+  const local = `${values.localDate}T${normalizeTime(values.startTime)}`;
+  const start = DateTime.fromISO(local, { zone });
+  if (!start.isValid || start.toFormat("yyyy-MM-dd'T'HH:mm:ss") !== local
+      || start.minute % 15 !== 0 || start.second !== 0 || start.millisecond !== 0) return [];
+  return start.getPossibleOffsets().sort((a, b) => a.toMillis() - b.toMillis());
 }
 
-export function appointmentEndsAtIso(values: Pick<AppointmentFormValues, "localDate" | "startTime" | "durationMinutes">, zone: string) {
-  const startsAt = DateTime.fromISO(`${values.localDate}T${normalizeTime(values.startTime)}`, { zone });
-  return startsAt.plus({ minutes: values.durationMinutes }).toISO() ?? `${values.localDate}T${normalizeTime(values.startTime)}`;
+function appointmentStart(values: AppointmentTime, zone: string) {
+  const options = appointmentStartOptions(values, zone);
+  return options.length === 1 ? options[0] : options.find((option) => option.offset === values.utcOffsetMinutes);
 }
 
-export function validateAppointmentForm(values: AppointmentFormValues) {
+export function appointmentStartsAtIso(values: AppointmentTime, zone: string) {
+  return appointmentStart(values, zone)?.toISO() ?? null;
+}
+
+export function appointmentEndsAtIso(values: AppointmentTime & Pick<AppointmentFormValues, "durationMinutes">, zone: string) {
+  return appointmentStart(values, zone)?.plus({ minutes: values.durationMinutes }).toISO() ?? null;
+}
+
+export function validateAppointmentForm(values: AppointmentFormValues, zone = "Europe/Zagreb") {
   if (!values.localDate || !values.startTime) {
     return "Choose an appointment date and start time.";
   }
+
+  const options = appointmentStartOptions(values, zone);
+  if (options.length === 0) return "Choose an existing local time on a 15-minute boundary.";
+  if (!appointmentStartsAtIso(values, zone)) return "This time occurs twice. Choose the UTC offset for the appointment.";
 
   if (!isAppointmentDurationValid(values.durationMinutes)) {
     return "Duration must be between 5 and 240 minutes and divisible by 5.";

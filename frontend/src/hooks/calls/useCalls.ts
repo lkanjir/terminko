@@ -1,13 +1,14 @@
-import { useQuery,useMutation,useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery,useMutation,useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { callPath,callService } from "../../services/calls/callService";
 import type { UpdateCallStatusPayload } from "../../types/calls/call";
 import { callMessagesKey } from "./useCallMessages";
 
-export function useCalls(){
+export function useCalls(page = 0, size = 5){
     return useQuery({
-        queryKey:[callPath],
-        queryFn:callService.getAll
+        queryKey:[callPath, "page", page, size],
+        queryFn:() => callService.getPage(page, size),
+        placeholderData: keepPreviousData,
     });
 }
 

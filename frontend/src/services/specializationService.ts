@@ -1,13 +1,15 @@
 import api from "./api";
 import type { Specialization,CreateSpecializationPayload,UpdateSpecializationPayload } from "../types/specialization";
 import type { PageResponse } from "../types/pageResponse";
-import { listFromPageOrArray, numberFromResponse } from "./response";
+import { allPages, numberFromResponse } from "./response";
 
 export const specializationsPath="/specializations";
 
 export const specializationService ={
     getAll():Promise<Specialization[]>{
-        return api.get<PageResponse<Specialization> | Specialization[]>(specializationsPath).then((r)=>listFromPageOrArray(r.data));
+        return allPages<Specialization>((page, size) => api.get<PageResponse<Specialization> | Specialization[]>(specializationsPath, {
+            params: { page, size, sort: "id,asc" },
+        }).then((r) => r.data));
     },
     getById(id:number):Promise<Specialization>{
         return api.get(`${specializationsPath}/${id}`).then((r)=>r.data);

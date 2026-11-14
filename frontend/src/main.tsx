@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { AuthProvider } from "./auth/AuthProvider";
 import { initializeAuth } from "./auth/keycloakClient";
+import { AuthStartup } from "./auth/AuthStartup";
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -18,16 +19,26 @@ const queryClient = new QueryClient({
   },
 });
 
-initializeAuth().then((initialAuth) => {
-  createRoot(document.getElementById("root")!).render(
+const root = createRoot(document.getElementById("root")!);
+let attempt = 0;
+function start() {
+  const initialization = initializeAuth();
+  // Handle immediate failures before React mounts the effect that displays them.
+  void initialization.catch(() => {});
+  root.render(
     <StrictMode>
-      <AuthProvider initialAuth={initialAuth}>
-        <QueryClientProvider client={queryClient}>
-          <BrowserRouter>
-            <App />
-          </BrowserRouter>
-        </QueryClientProvider>
-      </AuthProvider>
+      <AuthStartup key={attempt++} initialization={initialization} onRetry={start}>
+        {(initialAuth) => (
+          <AuthProvider initialAuth={initialAuth}>
+            <QueryClientProvider client={queryClient}>
+              <BrowserRouter>
+                <App />
+              </BrowserRouter>
+            </QueryClientProvider>
+          </AuthProvider>
+        )}
+      </AuthStartup>
     </StrictMode>,
   );
-});
+}
+start();

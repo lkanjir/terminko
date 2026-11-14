@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { isAxiosError } from "axios";
+import { apiErrorMessage } from "../services/apiError";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
@@ -54,6 +55,7 @@ import {
 } from "../features/calendar/calendarMappers";
 import {
   appointmentStatusActions,
+  appointmentStartOptions,
   buildAppointmentPayload,
   createAppointmentIdempotencyKey,
   durationFromSelection,
@@ -86,10 +88,6 @@ type OverrideFormValues = {
   windows: TimeWindow[];
 };
 
-type ApiErrorResponse = {
-  message?: string;
-};
-
 function todayInZone(zone: string) {
   return DateTime.now().setZone(zone).toISODate() ?? DateTime.now().toFormat("yyyy-MM-dd");
 }
@@ -114,14 +112,6 @@ function selectedDoctor(doctors: Doctor[] | undefined, doctorId: number | null) 
   return doctors?.find((doctor) => doctor.id === doctorId) ?? null;
 }
 
-function apiErrorMessage(error: unknown, fallback: string) {
-  if (isAxiosError<ApiErrorResponse>(error)) {
-    return error.response?.data?.message ?? error.message ?? fallback;
-  }
-
-  return fallback;
-}
-
 export default function CalendarPage() {
   const [searchParams] = useSearchParams();
   const requestedDoctorId = Number(searchParams.get("doctorId"));
@@ -129,6 +119,8 @@ export default function CalendarPage() {
   const doctors = useMemo(() => doctorsQuery.data ?? [], [doctorsQuery.data]);
   const doctor = selectedDoctor(doctors, requestedDoctorId) ?? doctors.find((item) => item.isActive) ?? doctors[0] ?? null;
   const [calendarPosition, setCalendarPosition] = useState<CalendarPosition | null>(null);
+  if (doctorsQuery.isPending) return <p role="status">Loading doctors…</p>;
+  if (doctorsQuery.isError) return <div role="alert">Could not load doctors. <button type="button" onClick={() => void doctorsQuery.refetch()} className="underline">Try again</button></div>;
 
   return (
     <DoctorCalendar
@@ -193,6 +185,7 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
   const [newGroupName, setNewGroupName] = useState("");
   const [renameGroupName, setRenameGroupName] = useState<string | null>(null);
   const [ruleGroupError, setRuleGroupError] = useState<string | null>(null);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
 
   const ruleGroupsQuery = useRuleGroups(activeDoctorId);
   const rulesQuery = useRules(activeDoctorId);
@@ -355,6 +348,7 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
       localDate,
       startTime: arg.allDay ? prev.startTime : start.toFormat("HH:mm"),
       durationMinutes,
+      utcOffsetMinutes: start.offset,
       idempotencyKey: createAppointmentIdempotencyKey(),
     }));
   }
@@ -515,6 +509,12 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
     }));
   }
 
+  async function saveSchedule(action: () => Promise<void>) {
+    setScheduleError(null);
+    try { await action(); }
+    catch (error) { setScheduleError(apiErrorMessage(error, "Could not update the schedule. Please try again.")); }
+  }
+
   async function handleRuleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -534,14 +534,15 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
     }
 
     const payload = buildRulePayload(ruleForm);
-
-    if (editingRuleId == null) {
-      const created = await createRule.mutateAsync(payload);
-      setEditingRuleId(created.id);
-      setDraftRuleActive(false);
-    } else {
-      await updateRule.mutateAsync({ ruleId: editingRuleId, payload });
-    }
+    await saveSchedule(async () => {
+      if (editingRuleId == null) {
+        const created = await createRule.mutateAsync(payload);
+        setEditingRuleId(created.id);
+        setDraftRuleActive(false);
+      } else {
+        await updateRule.mutateAsync({ ruleId: editingRuleId, payload });
+      }
+    });
   }
 
   async function handleDeleteRule() {
@@ -549,9 +550,12 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
       return;
     }
 
-    await deleteRule.mutateAsync(editingRuleId);
-    setDraftRuleActive(false);
-    clearRuleForm();
+    const ruleId = editingRuleId;
+    await saveSchedule(async () => {
+      await deleteRule.mutateAsync(ruleId);
+      setDraftRuleActive(false);
+      clearRuleForm();
+    });
   }
 
   async function handleCreateGroup() {
@@ -659,7 +663,10 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
 
   function updateAppointmentForm<K extends keyof AppointmentFormValues>(key: K, value: AppointmentFormValues[K]) {
     setAppointmentError(null);
-    setAppointmentForm((prev) => ({ ...prev, [key]: value }));
+    setAppointmentForm((prev) => ({
+      ...prev, [key]: value,
+      ...(key === "localDate" || key === "startTime" ? { utcOffsetMinutes: undefined } : {}),
+    }));
     if (selectedAppointmentId == null) {
       setDraftAppointmentActive(true);
     }
@@ -679,20 +686,22 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
       windows,
     };
 
-    if (overrideForm.applyRange) {
-      await updateOverrideRange.mutateAsync({
-        fromDate: overrideForm.fromDate,
-        toDate: overrideForm.toDate,
-        ...payload,
-      });
-      return;
-    }
+    await saveSchedule(async () => {
+      if (overrideForm.applyRange) {
+        await updateOverrideRange.mutateAsync({
+          fromDate: overrideForm.fromDate,
+          toDate: overrideForm.toDate,
+          ...payload,
+        });
+        return;
+      }
 
-    const updated = await updateOverride.mutateAsync({
-      localDate: overrideForm.localDate,
-      payload,
+      const updated = await updateOverride.mutateAsync({
+        localDate: overrideForm.localDate,
+        payload,
+      });
+      setSelectedOverrideId(updated.id);
     });
-    setSelectedOverrideId(updated.id);
   }
 
   async function handleDeleteOverride() {
@@ -700,9 +709,11 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
       return;
     }
 
-    await deleteOverride.mutateAsync(overrideForm.localDate);
-    setSelectedOverrideId(null);
-    setOverrideForm(defaultOverrideForm(overrideForm.localDate));
+    await saveSchedule(async () => {
+      await deleteOverride.mutateAsync(overrideForm.localDate);
+      setSelectedOverrideId(null);
+      setOverrideForm(defaultOverrideForm(overrideForm.localDate));
+    });
   }
 
   async function handleAppointmentSubmit(event: FormEvent<HTMLFormElement>) {
@@ -719,7 +730,7 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
       return;
     }
 
-    const validationError = validateAppointmentForm(appointmentForm);
+    const validationError = validateAppointmentForm(appointmentForm, doctorZone);
     if (validationError) {
       setAppointmentError(validationError);
       return;
@@ -772,6 +783,7 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
   const appointmentZone = selectedDoctor(doctors, selectedAppointment?.doctorId ?? null)?.timeZone ?? doctorZone;
   const appointmentStarts = selectedAppointment ? DateTime.fromISO(selectedAppointment.startsAt, { zone: appointmentZone }) : null;
   const appointmentCanReschedule = selectedAppointment?.status === "PENDING" || selectedAppointment?.status === "CONFIRMED";
+  const startOptions = appointmentStartOptions(appointmentForm, doctorZone);
 
   return (
     <section className="grid gap-5 px-1 md:px-4">
@@ -811,6 +823,12 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
         </div>
       </header>
 
+      {scheduleError && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{scheduleError}</p>}
+      {(rulesQuery.isError || overridesQuery.isError || appointmentsQuery.isError || availabilityQuery.isError) && (
+        <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          Some calendar data could not be loaded. The calendar may be incomplete. <button type="button" className="underline" onClick={() => void Promise.all([rulesQuery.refetch(), overridesQuery.refetch(), appointmentsQuery.refetch(), ...(canBook ? [availabilityQuery.refetch()] : [])])}>Reload calendar</button>
+        </p>
+      )}
       {reviewBookings && doctor && (
         <DoctorDeactivationAppointments
           key={doctor.id}
@@ -1266,6 +1284,7 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
                     Starts
                     <input
                       type="time"
+                      step={900}
                       value={appointmentForm.startTime}
                       onChange={(event) => updateAppointmentForm("startTime", event.target.value)}
                       required
@@ -1275,6 +1294,17 @@ function DoctorCalendar({ doctor, doctors, calendarPosition, onCalendarPositionC
                   </label>
                 </div>
 
+                {startOptions.length > 1 && (
+                  <label className="grid gap-1 text-sm font-medium text-slate-700">
+                    This time occurs twice — choose the UTC offset
+                    <select value={appointmentForm.utcOffsetMinutes ?? ""} required
+                      onChange={(event) => updateAppointmentForm("utcOffsetMinutes", event.target.value === "" ? undefined : Number(event.target.value))}
+                      className="rounded border border-slate-300 px-3 py-2">
+                      <option value="">Choose an occurrence</option>
+                      {startOptions.map((start) => <option key={start.offset} value={start.offset}>{start.toFormat("HH:mm 'UTC'ZZ")}</option>)}
+                    </select>
+                  </label>
+                )}
                 <label className="grid gap-1 text-sm font-medium text-slate-700">
                   Duration
                   <input

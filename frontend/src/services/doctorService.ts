@@ -1,13 +1,15 @@
 import type { CreateDoctorPayload,UpdateDoctorPayload,Doctor } from "../types/doctor";
 import type { PageResponse } from "../types/pageResponse";
 import api from "./api";
-import { listFromPageOrArray, numberFromResponse } from "./response";
+import { allPages, numberFromResponse } from "./response";
 
 export const doctorsPath="/doctors";
 
 export const doctorService = {
     getAll():Promise<Doctor[]>{
-        return api.get<PageResponse<Doctor> | Doctor[]>(doctorsPath).then((r)=>listFromPageOrArray(r.data));
+        return allPages<Doctor>((page, size) => api.get<PageResponse<Doctor> | Doctor[]>(doctorsPath, {
+            params: { page, size, sort: "id,asc" },
+        }).then((r) => r.data));
     },
     getById(id:number):Promise<Doctor>{
         return api.get(`${doctorsPath}/${id}`).then((r)=>r.data);

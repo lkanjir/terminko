@@ -18,16 +18,14 @@
     "@fullcalendar/react": "^6.1.20",
     "@fullcalendar/rrule": "^6.1.20",
     "@fullcalendar/timegrid": "^6.1.20",
-    "@tailwindcss/vite": "^4.2.4",
     "@tanstack/react-query": "^5.100.11",
-    "axios": "^1.16.1",
-    "keycloak-js": "^26.2.4",
+    "axios": "^1.21.1",
+    "keycloak-js": "^26.2.5",
     "luxon": "^3.7.2",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
-    "react-router-dom": "^7.15.0",
-    "tailwindcss": "^4.2.4",
-    "vitest": "^4.1.7"
+    "react-router-dom": "^7.18.5",
+    "tailwindcss": "^4.2.4"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -35,13 +33,22 @@
     "@types/node": "^24.12.2",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^6.0.1",
+    "@vitejs/plugin-react": "^6.3.0",
     "eslint": "^10.2.1",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.5.0",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.58.2",
-    "vite": "^8.0.10"
+    "vite": "^8.3.8",
+    "@tailwindcss/vite": "^4.2.4",
+    "vitest": "^5.1.0",
+    "@testing-library/react": "^16.3.0",
+    "jsdom": "^29.0.0"
+  },
+  "overrides": {
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "^11.0.1"
+    }
   }
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { apiErrorMessage } from "../../services/apiError";
 
 export type SpecializationFormData = {
   name: string;
@@ -9,7 +10,7 @@ export type SpecializationFormData = {
 type SpecializationFormProps = {
   mode: string;
   initialData?: (Partial<SpecializationFormData> & { doctorsCount?: number }) | null;
-  onSubmit: (data: SpecializationFormData) => void;
+  onSubmit: (data: SpecializationFormData) => Promise<void>;
   onCancel: () => void;
 };
 
@@ -23,19 +24,28 @@ function initialFormData(initialData?: (Partial<SpecializationFormData> & { doct
 
 export default function SpecializationForm({ mode, initialData, onSubmit, onCancel }: SpecializationFormProps) {
   const [formData, setFormData] = useState<SpecializationFormData>(() => initialFormData(initialData));
+  const [pending, setPending] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    onSubmit(formData);
+    if (pending) return;
+    setPending(true);
+    setErrorMessage(null);
+    try { await onSubmit(formData); }
+    catch (error) { setErrorMessage(apiErrorMessage(error, "Could not save the specialization.")); }
+    finally { setPending(false); }
   }
 
   return (
-    <form className="space-y-4" onSubmit={handleSubmit}>
+    <form className="space-y-4" onSubmit={(event) => void handleSubmit(event)}>
+      {errorMessage && <p role="alert" className="text-sm text-red-700">{errorMessage}</p>}
+      <fieldset disabled={pending} className="space-y-4">
       <div>
         <label htmlFor="specializationName" className="mb-1 block text-sm font-medium text-gray-700">
           Specialization
@@ -78,6 +88,7 @@ export default function SpecializationForm({ mode, initialData, onSubmit, onCanc
           {mode === "create" ? "Create" : "Save"}
         </button>
       </div>
+      </fieldset>
     </form>
   );
 }

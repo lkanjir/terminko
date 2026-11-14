@@ -68,4 +68,22 @@ describe("calendar appointment forms", () => {
     expect(appointmentStatusActions("CONFIRMED").map((action) => action.status)).toEqual(["CANCELLED", "COMPLETED", "NO_SHOW"]);
     expect(appointmentStatusActions("COMPLETED")).toEqual([]);
   });
+
+  it("rejects a nonexistent local time instead of shifting the booking forward", () => {
+    const values = { ...emptyAppointmentFormValues("2027-03-28", 30), startTime: "02:30", patientName: "Test" };
+    expect(validateAppointmentForm(values, "Europe/Zagreb")).toContain("existing local time");
+    expect(() => buildAppointmentPayload(values, 1, "Europe/Zagreb")).toThrow();
+  });
+
+  it("requires an explicit occurrence for ambiguous local time and preserves both offsets", () => {
+    const values = { ...emptyAppointmentFormValues("2027-10-31", 30), startTime: "02:30", patientName: "Test" };
+    expect(validateAppointmentForm(values, "Europe/Zagreb")).toContain("occurs twice");
+    expect(buildAppointmentPayload({ ...values, utcOffsetMinutes: 120 }, 1, "Europe/Zagreb").startsAt).toBe("2027-10-31T02:30:00.000+02:00");
+    expect(buildAppointmentPayload({ ...values, utcOffsetMinutes: 60 }, 1, "Europe/Zagreb").startsAt).toBe("2027-10-31T02:30:00.000+01:00");
+  });
+
+  it("requires the same 15-minute start boundary as the backend", () => {
+    const values = { ...emptyAppointmentFormValues("2027-05-26", 30), startTime: "09:05", patientName: "Test" };
+    expect(validateAppointmentForm(values, "Europe/Zagreb")).toContain("15-minute");
+  });
 });

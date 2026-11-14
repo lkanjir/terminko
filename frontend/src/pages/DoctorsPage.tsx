@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { apiErrorMessage } from "../services/apiError";
 import { isAxiosError } from "axios";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
@@ -28,6 +29,8 @@ const DoctorsPage = () => {
   const doctors = doctorsQuery.data ?? [];
   const specializations = specializationsQuery.data ?? [];
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [activationError, setActivationError] = useState<{ doctor: Doctor; message: string; reviewBookings: boolean } | null>(null);
@@ -76,7 +79,9 @@ const DoctorsPage = () => {
       return;
     }
 
-    await deleteDoctor.mutateAsync(id);
+    setDeleteError(null);
+    try { await deleteDoctor.mutateAsync(id); }
+    catch (error) { setDeleteError(apiErrorMessage(error, "Could not delete the doctor.")); }
   }
 
   async function handleToggleActive(doctor: Doctor) {
@@ -221,6 +226,7 @@ const DoctorsPage = () => {
         </div>
       )}
 
+      {deleteError && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{deleteError}</p>}
       <DataTable data={doctors} columns={isAdmin ? doctorColumns : doctorColumns.filter((column) => column.id !== "actions")} getRowKey={(doctor) => doctor.id} tableMinWidthClassName="min-w-[1120px]" />
 
       <Modal isOpen={isAdmin && isModalOpen} onClose={closeModal} title={modalMode === "create" ? "Add Doctor" : "Edit Doctor"}>
@@ -228,7 +234,7 @@ const DoctorsPage = () => {
           mode={modalMode}
           initialData={selectedDoctor}
           specializationOptions={specializations}
-          onSubmit={modalMode === "create" ? (data) => void handleCreate(data) : (data) => void handleUpdate(data)}
+          onSubmit={modalMode === "create" ? handleCreate : handleUpdate}
           onCancel={closeModal}
         />
       </Modal>
